@@ -40,7 +40,8 @@ object PokeStatsHudDaemon {
     private var selectedTab = 1
     private var lastPartyTab = 1
     private var autoWildEnabled = false
-    private var wasEnemyActive = false
+    private var lastEnemySignature: String? = null
+    private var wasEnemyAlive = false
     private var activeBrightnessMode = BrightnessMode.SYNC
     private var brightnessMode = BrightnessMode.SYNC
 
@@ -131,6 +132,8 @@ object PokeStatsHudDaemon {
             detectedGame = null
             gameIdentifiedByRom = false
             hadValidParty = false
+            lastEnemySignature = null
+            wasEnemyAlive = false
             lastRomPath = probe.romPath
             lastGameCode = probe.gameCode
         }
@@ -160,23 +163,26 @@ object PokeStatsHudDaemon {
         }
 
         val enemy = Gen3Decoder.decodePokemon(snapshot.enemyBytes, 0, game.isJapanese)
+        val enemySignature = enemy?.let { "${it.pidHex}:${it.tid}:${it.sid}:${it.speciesId}:${it.level}" }
+        val enemyAlive = enemy != null && enemy.currentHp > 0
 
         synchronized(lock) {
             sessionActive = true
-            val enemyActive = enemy != null
             val justGotFirstPokemon = !hadValidParty && hasParty
+            val isNewEnemy = enemyAlive && (enemySignature != lastEnemySignature || !wasEnemyAlive)
 
             if (!hasParty || justGotFirstPokemon) {
                 selectedTab = 1
                 lastPartyTab = 1
-            } else if (autoWildEnabled && enemyActive && !wasEnemyActive) {
+            } else if (autoWildEnabled && isNewEnemy) {
                 selectedTab = 0
-            } else if (!enemyActive && wasEnemyActive && selectedTab == 0) {
+            } else if (enemy == null && lastEnemySignature != null && selectedTab == 0) {
                 selectedTab = findBestPartyTab(party)
             }
 
             hadValidParty = hasParty
-            wasEnemyActive = enemyActive
+            lastEnemySignature = enemySignature
+            wasEnemyAlive = enemyAlive
 
             if (hasParty && selectedTab != 0 && party.getOrNull(selectedTab - 1) == null) {
                 selectedTab = findBestPartyTab(party)
@@ -256,10 +262,11 @@ object PokeStatsHudDaemon {
             if (!sessionActive && !hudVisible) return
             val shouldRestore = restoreOnWake && sessionActive && brightnessMode != BrightnessMode.SYNC
             sessionActive = false
-            wasEnemyActive = false
             lastState = null
             if (restoreOnWake) {
                 hadValidParty = false
+                lastEnemySignature = null
+                wasEnemyAlive = false
                 brightnessMode = activeBrightnessMode
             }
             hideHud(restoreBacklight = shouldRestore)
