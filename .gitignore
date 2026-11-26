@@ -1,0 +1,25 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+
+# Local environment paths (SDK/NDK)
+local.properties
+
+# Compiled Android & native binaries
+*.apk
+*.aab
+*.ap_
+*.dex
+native/build/
+app/src/main/jniLibs/
+
+# IDE & OS files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

@@ -1,0 +1,165 @@
+package com.rgds.pokestatsds
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class Gen3DecoderTest {
+
+    // Real snapshot JSON captured directly from RGDS running Pokemon Emerald (USA, Europe) via pokestats_reader.
+    private val realEmeraldSnapshotJson =
+        "{\"status\":\"OK\",\"pid\":5569,\"gpspBase\":\"0x74eb88b000\",\"gpspSize\":706128," +
+            "\"romPath\":\"/storage/emulated/0/ROMs/gba/Pokemon - Emerald Version (USA, Europe).gba\"," +
+            "\"gameCode\":\"BPEE\",\"partyCount\":2,\"seed0\":0,\"seed\":3230509219," +
+            "\"partyHex\":\"DD4A23BE120F5F15CCBBC6CECDFF000380630202C7BBD3BDC9C8FF00883C0000CC457CAACF457CABCF457CAB47447CAB7F457CABCF687CABCF54F88A1B01DC3FCF457CABE2457CABCF457CABE7457CAB0000000005FF120012000600080009000B000900A614DA14120F5F15C7CFBEC5C3CAFF0801000202C7BBD3BDC9C8FF003AB40000B40B0020EBDE9D2DB41B8501B71A8507B41B8501B41B8501AF1A85015C1A8501B4458501951BA801091B850197338F010000000009FF1E001E0013000F000D000E000D00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000FF000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000FF000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000FF000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000FF000000000000000000000000000000\"," +
+            "\"enemyHex\":\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000FF000000000000000000000000000000\"}"
+
+    @Test
+    fun decodesLiveRgdsEmeraldSnapshotMatchesLua() {
+        val snap = MemoryReader.parseSnapshotJson(realEmeraldSnapshotJson)
+        assertNotNull(snap)
+        snap!!
+        assertTrue(snap.isOk)
+        assertEquals("BPEE", snap.gameCode)
+        assertEquals(2, snap.partyCount)
+        assertEquals(0, snap.seed0)
+        assertEquals(3230509219L, snap.seed)
+
+        val game = Gen3Games.findByGameCode(snap.gameCode)
+        assertNotNull(game)
+        val party = Gen3Decoder.decodeParty(snap.partyBytes, snap.partyCount, game!!.isJapanese)
+
+        // Slot 1: Ralts Lv 5 (PID 0xBE234ADD has bit 31 set -> verifies unsigned math)
+        val ralts = party[0]
+        assertNotNull(ralts)
+        ralts!!
+        assertEquals("BE234ADD", ralts.pidHex)
+        assertEquals(3858, ralts.tid)
+        assertEquals(5471, ralts.sid)
+        assertEquals("RALTS", ralts.nickname)
+        assertEquals("MAYCON", ralts.otName)
+        assertEquals(392, ralts.speciesId)
+        assertEquals("Ralts", ralts.speciesName)
+        assertEquals(5, ralts.level)
+        assertEquals(18, ralts.currentHp)
+        assertEquals(PokemonStats(18, 6, 8, 11, 9, 9), ralts.stats)
+        assertEquals(61, ralts.stats.total)
+        assertEquals("MODEST", ralts.nature.name)
+        assertEquals(listOf("", "-10%", "", "+10%", "", ""), ralts.nature.modifiers)
+        assertFalse(ralts.isShiny)
+        assertFalse(ralts.isEgg)
+        assertEquals(PokemonStats(20, 6, 17, 10, 10, 0), ralts.ivs)
+        assertEquals(PokemonStats(3, 0, 0, 0, 0, 1), ralts.evs)
+        assertEquals(HiddenPower("FIGHTING", 61), ralts.hiddenPower)
+        println("RALTS: species=${ralts.speciesName} lv=${ralts.level} nature=${ralts.nature.name} ivs=${ralts.ivs} evs=${ralts.evs} hpwr=${ralts.hiddenPower}")
+
+        // Slot 2: Mudkip Lv 9
+        val mudkip = party[1]
+        assertNotNull(mudkip)
+        mudkip!!
+        assertEquals("14DA14A6", mudkip.pidHex)
+        assertEquals("MUDKIP", mudkip.nickname)
+        assertEquals("MAYCON", mudkip.otName)
+        assertEquals(283, mudkip.speciesId)
+        assertEquals("Mudkip", mudkip.speciesName)
+        assertEquals(9, mudkip.level)
+        assertEquals(30, mudkip.currentHp)
+        assertEquals(PokemonStats(30, 19, 15, 14, 13, 13), mudkip.stats)
+        assertEquals("NAUGHTY", mudkip.nature.name)
+        assertEquals(PokemonStats(31, 10, 17, 1, 22, 17), mudkip.ivs)
+        assertEquals(PokemonStats(3, 1, 0, 0, 0, 6), mudkip.evs)
+        assertEquals(HiddenPower("GHOST", 52), mudkip.hiddenPower)
+        assertFalse(mudkip.isShiny)
+        println("MUDKIP: species=${mudkip.speciesName} lv=${mudkip.level} nature=${mudkip.nature.name} ivs=${mudkip.ivs} evs=${mudkip.evs} hpwr=${mudkip.hiddenPower}")
+
+        // Slots 3..6 empty and enemy empty
+        for (i in 2 until 6) {
+            assertNull(party[i])
+        }
+        assertNull(Gen3Decoder.decodePokemon(snap.enemyBytes))
+    }
+
+    @Test
+    fun rejectsCorruptedChecksum() {
+        val snap = MemoryReader.parseSnapshotJson(realEmeraldSnapshotJson)!!
+        val corrupted = snap.partyBytes.copyOf()
+        corrupted[40] = (corrupted[40].toInt() xor 0x01).toByte()
+        assertNull(Gen3Decoder.decodePokemon(corrupted, 0))
+    }
+
+    @Test
+    fun computesHiddenPowerAndNaturesAccurately() {
+        assertEquals(HiddenPower("FIGHTING", 30), Gen3Decoder.getHiddenPower(PokemonStats(0, 0, 0, 0, 0, 0)))
+        assertEquals(HiddenPower("DARK", 70), Gen3Decoder.getHiddenPower(PokemonStats(31, 31, 31, 31, 31, 31)))
+
+        val hardy = Gen3Decoder.getNature(0)
+        assertEquals("HARDY", hardy.name)
+        assertEquals(listOf("", "+/-", "", "", "", ""), hardy.modifiers)
+
+        val timid = Gen3Decoder.getNature(10)
+        assertEquals("TIMID", timid.name)
+        assertEquals(listOf("", "-10%", "", "", "", "+10%"), timid.modifiers)
+    }
+
+    @Test
+    fun decodesWesternAndJapaneseCharmaps() {
+        val western = byteArrayOf(0xCC.toByte(), 0xBB.toByte(), 0xC6.toByte(), 0xCE.toByte(), 0xCD.toByte(), 0xFF.toByte())
+        assertEquals("RALTS", Gen3Decoder.decodeString(western, 0, western.size, isJapanese = false))
+
+        val jp = byteArrayOf(0x56.toByte(), 0x0F.toByte(), 0xFF.toByte(), 0xBB.toByte())
+        assertEquals("カそ", Gen3Decoder.decodeString(jp, 0, jp.size, isJapanese = true))
+    }
+
+    @Test
+    fun verifiesSpeciesTableAndGap() {
+        assertEquals("Bulbasaur", SpeciesTable.getName(1))
+        assertEquals("Nidoran♀", SpeciesTable.getName(29))
+        assertEquals("Nidoran♂", SpeciesTable.getName(32))
+        assertEquals("Farfetch'd", SpeciesTable.getName(83))
+        assertEquals("Mr. Mime", SpeciesTable.getName(122))
+        assertEquals("Porygon2", SpeciesTable.getName(233))
+        assertEquals("Ho-Oh", SpeciesTable.getName(250))
+        assertEquals("Celebi", SpeciesTable.getName(251))
+        assertFalse(SpeciesTable.isValidSpecies(0))
+        for (gapId in 252..276) {
+            assertFalse("Gap ID $gapId should be invalid", SpeciesTable.isValidSpecies(gapId))
+        }
+        assertEquals("Treecko", SpeciesTable.getName(277))
+        assertEquals("Mudkip", SpeciesTable.getName(283))
+        assertEquals("Ralts", SpeciesTable.getName(392))
+        assertEquals("Chimecho", SpeciesTable.getName(411))
+        assertFalse(SpeciesTable.isValidSpecies(412))
+    }
+
+    @Test
+    fun resolvesAllGen3GameCodesAndRomPaths() {
+        assertEquals(30, Gen3Games.byCode.size)
+        assertEquals(0x020244EC, Gen3Games.findByGameCode("AGB-BPEE")?.partyAddr)
+        assertEquals(0x02024284, Gen3Games.findByGameCode("BPRE")?.partyAddr)
+        assertEquals(0x03004360, Gen3Games.findByGameCode("AXVE")?.partyAddr)
+        assertEquals(0x03004370, Gen3Games.findByGameCode("AXVS")?.partyAddr)
+        assertTrue(Gen3Games.findByGameCode("BPEJ")!!.isJapanese)
+        assertEquals(
+            "BPEE",
+            Gen3Games.findByRomPath("/storage/emulated/0/ROMs/gba/Pokemon - Emerald Version (USA, Europe).gba")?.code
+        )
+        assertEquals(
+            "BPRJ",
+            Gen3Games.findByRomPath("/roms/Pokemon FireRed (Japan).gba")?.code
+        )
+    }
+
+    @Test
+    fun parsesProbeJson() {
+        val probe = MemoryReader.parseProbeJson(
+            "{\"status\":\"OK\",\"pid\":5569,\"gpspBase\":\"0x74eb88b000\",\"gpspSize\":706128,\"ewramMapped\":true,\"iwramMapped\":true,\"romPath\":\"/roms/Emerald.gba\",\"gameCode\":\"BPEE\"}"
+        )
+        assertNotNull(probe)
+        assertTrue(probe!!.isReady)
+        assertEquals(5569, probe.pid)
+        assertEquals("BPEE", probe.gameCode)
+    }
+}

@@ -1,0 +1,941 @@
+#define _GNU_SOURCE
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <inttypes.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <linux/input.h>
+#include <poll.h>
+#include <sys/ioctl.h>
+#include <time.h>
+#include <unistd.h>
+
+#define TARGET_PROCESS "com.retroarch.aarch64"
+#define TARGET_CORE "gpsp_libretro_android.so"
+#define EXPECTED_CORE_SIZE UINT64_C(706128)
+
+#define EWRAM_GBA_BASE 0x02000000U
+#define EWRAM_SIZE     0x00040000U
+#define EWRAM_OFFSET   UINT64_C(0x0019BF50)
+
+#define IWRAM_GBA_BASE 0x03000000U
+#define IWRAM_SIZE     0x00008000U
+#define IWRAM_OFFSET   UINT64_C(0x0017BF50)
+
+#define MON_SIZE       100U
+#define PARTY_BYTES    (MON_SIZE * 6U)
+
+typedef struct {
+    pid_t pid;
+    uint64_t gpsp_base;
+    uint64_t gpsp_size;
+    char so_path[512];
+    bool ewram_mapped;
+    bool iwram_mapped;
+    int mem_fd;
+} ReaderCtx;
+
+typedef struct {
+    const char *name;
+    uint32_t party;
+    uint32_t party_count;
+    uint32_t enemy;
+    uint32_t seed;
+    uint32_t seed0;
+} Gen3Layout;
+
+static const Gen3Layout LAYOUT_EMERALD_US = {
+    "Emerald (USA/EU)", 0x020244ECU, 0x020244E9U, 0x02024744U, 0x03005D80U, 0x02020000U
+};
+static const Gen3Layout LAYOUT_FRLG_US = {
+    "FireRed/LeafGreen (USA/EU)", 0x02024284U, 0x02024029U, 0x0202402CU, 0x03004F50U, 0x02020000U
+};
+static const Gen3Layout LAYOUT_RS_US = {
+    "Ruby/Sapphire (USA)", 0x03004360U, 0x03004350U, 0x030045C0U, 0x03004818U, 0x02020000U
+};
+static const Gen3Layout LAYOUT_RS_EU = {
+    "Ruby/Sapphire (EU)", 0x03004370U, 0x03004360U, 0x030045D0U, 0x03004828U, 0x02020000U
+};
+static const Gen3Layout LAYOUT_RSE_JP = {
+    "Ruby/Sapphire/Emerald (JP)", 0x02024190U, 0x0202418DU, 0x020243E8U, 0x03005AE0U, 0x02020000U
+};
+static const Gen3Layout LAYOUT_FRLG_JP = {
+    "FireRed/LeafGreen (JP)", 0x020241E4U, 0x02023F89U, 0x02023F8CU, 0x03005040U, 0x02020000U
+};
+
+static uint16_t read_le16(const uint8_t *p) {
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+
+static uint32_t read_le32(const uint8_t *p) {
+    return (uint32_t)p[0] |
+           ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
+}
+
+static bool is_numeric_str(const char *s) {
+    if (!s || !*s) return false;
+    for (const char *p = s; *p; p++) {
+        if (!isdigit((unsigned char)*p)) return false;
+    }
+    return true;
+}
+
+static void close_ctx(ReaderCtx *ctx) {
+    if (ctx->mem_fd >= 0) {
+        close(ctx->mem_fd);
+        ctx->mem_fd = -1;
+    }
+    ctx->pid = -1;
+    ctx->gpsp_base = 0;
+    ctx->gpsp_size = 0;
+    ctx->so_path[0] = '\0';
+    ctx->ewram_mapped = false;
+    ctx->iwram_mapped = false;
+}
+
+static pid_t find_retroarch_pid(void) {
+    DIR *dir = opendir("/proc");
+    if (!dir) return -1;
+
+    struct dirent *ent;
+    pid_t found = -1;
+    while ((ent = readdir(dir)) != NULL) {
+        if (!is_numeric_str(ent->d_name)) continue;
+
+        char cmd_path[128];
+        snprintf(cmd_path, sizeof(cmd_path), "/proc/%s/cmdline", ent->d_name);
+        int fd = open(cmd_path, O_RDONLY);
+        if (fd < 0) continue;
+
+        char buf[256];
+        ssize_t n = read(fd, buf, sizeof(buf) - 1);
+        close(fd);
+        if (n <= 0) continue;
+
+        buf[n] = '\0';
+        if (strcmp(buf, TARGET_PROCESS) == 0) {
+            found = (pid_t)strtol(ent->d_name, NULL, 10);
+            break;
+        }
+    }
+
+    closedir(dir);
+    return found;
+}
+
+static bool path_ends_with_core(const char *path) {
+    size_t plen = strlen(path);
+    size_t clen = strlen(TARGET_CORE);
+    if (plen < clen) return false;
+    const char *tail = path + (plen - clen);
+    if (strcmp(tail, TARGET_CORE) != 0) return false;
+    return plen == clen || path[plen - clen - 1] == '/';
+}
+
+static bool find_gpsp_base(pid_t pid,
+                           uint64_t *base_out,
+                           char *so_path_out,
+                           size_t so_path_cap,
+                           uint64_t *so_size_out,
+                           bool *ewram_mapped_out,
+                           bool *iwram_mapped_out) {
+    char maps_path[128];
+    snprintf(maps_path, sizeof(maps_path), "/proc/%d/maps", (int)pid);
+    FILE *fp = fopen(maps_path, "r");
+    if (!fp) return false;
+
+    uint64_t base = 0;
+    bool found_base = false;
+    char line[1024];
+
+    if (so_path_out && so_path_cap > 0) so_path_out[0] = '\0';
+    if (so_size_out) *so_size_out = 0;
+
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
+            line[--len] = '\0';
+        }
+
+        uint64_t start = 0, end = 0, offset = 0;
+        char perms[16] = {0};
+        int path_pos = 0;
+        if (sscanf(line, "%" SCNx64 "-%" SCNx64 " %15s %" SCNx64 " %*s %*s %n",
+                   &start, &end, perms, &offset, &path_pos) < 4) {
+            continue;
+        }
+        if (path_pos <= 0 || line[path_pos] == '\0') continue;
+
+        const char *path = line + path_pos;
+        while (*path == ' ' || *path == '\t') path++;
+        if (*path == '\0') continue;
+
+        if (perms[0] == 'r' && perms[2] == 'x' && offset == 0 && path_ends_with_core(path)) {
+            base = start;
+            found_base = true;
+            if (so_path_out && so_path_cap > 0) {
+                snprintf(so_path_out, so_path_cap, "%s", path);
+            }
+            struct stat st;
+            if (so_size_out && stat(path, &st) == 0) {
+                *so_size_out = (uint64_t)st.st_size;
+            }
+            break;
+        }
+    }
+
+    if (!found_base) {
+        fclose(fp);
+        return false;
+    }
+
+    uint64_t ewram_start = base + EWRAM_OFFSET;
+    uint64_t ewram_end = ewram_start + EWRAM_SIZE;
+    uint64_t ewram_cov = ewram_start;
+
+    uint64_t iwram_start = base + IWRAM_OFFSET;
+    uint64_t iwram_end = iwram_start + IWRAM_SIZE;
+    uint64_t iwram_cov = iwram_start;
+
+    rewind(fp);
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        uint64_t start = 0, end = 0;
+        char perms[16] = {0};
+        if (sscanf(line, "%" SCNx64 "-%" SCNx64 " %15s", &start, &end, perms) < 3) {
+            continue;
+        }
+        if (perms[0] != 'r') continue;
+
+        if (start <= ewram_cov && end > ewram_cov) {
+            ewram_cov = end;
+        }
+        if (start <= iwram_cov && end > iwram_cov) {
+            iwram_cov = end;
+        }
+    }
+    fclose(fp);
+
+    *base_out = base;
+    if (ewram_mapped_out) *ewram_mapped_out = (ewram_cov >= ewram_end);
+    if (iwram_mapped_out) *iwram_mapped_out = (iwram_cov >= iwram_end);
+    return true;
+}
+
+static bool refresh_ctx(ReaderCtx *ctx) {
+    pid_t pid = find_retroarch_pid();
+    if (pid <= 0) {
+        close_ctx(ctx);
+        return false;
+    }
+
+    uint64_t base = 0, so_size = 0;
+    char so_path[512] = {0};
+    bool ewram_ok = false, iwram_ok = false;
+    if (!find_gpsp_base(pid, &base, so_path, sizeof(so_path), &so_size, &ewram_ok, &iwram_ok)) {
+        close_ctx(ctx);
+        ctx->pid = pid;
+        return false;
+    }
+
+    if (ctx->mem_fd >= 0 && ctx->pid == pid && ctx->gpsp_base == base) {
+        ctx->gpsp_size = so_size;
+        ctx->ewram_mapped = ewram_ok;
+        ctx->iwram_mapped = iwram_ok;
+        return true;
+    }
+
+    if (ctx->mem_fd >= 0) {
+        close(ctx->mem_fd);
+        ctx->mem_fd = -1;
+    }
+
+    char mem_path[128];
+    snprintf(mem_path, sizeof(mem_path), "/proc/%d/mem", (int)pid);
+    int fd = open(mem_path, O_RDONLY);
+    if (fd < 0) {
+        ctx->pid = pid;
+        ctx->gpsp_base = base;
+        ctx->gpsp_size = so_size;
+        snprintf(ctx->so_path, sizeof(ctx->so_path), "%s", so_path);
+        ctx->ewram_mapped = ewram_ok;
+        ctx->iwram_mapped = iwram_ok;
+        return false;
+    }
+
+    ctx->pid = pid;
+    ctx->gpsp_base = base;
+    ctx->gpsp_size = so_size;
+    snprintf(ctx->so_path, sizeof(ctx->so_path), "%s", so_path);
+    ctx->ewram_mapped = ewram_ok;
+    ctx->iwram_mapped = iwram_ok;
+    ctx->mem_fd = fd;
+    return true;
+}
+
+static bool translate_gba_addr(uint64_t base, uint32_t gba_addr, size_t len, uint64_t *host_out) {
+    if (len == 0) return false;
+    if (gba_addr >= EWRAM_GBA_BASE && gba_addr < EWRAM_GBA_BASE + EWRAM_SIZE) {
+        uint32_t off = gba_addr - EWRAM_GBA_BASE;
+        if (len > EWRAM_SIZE - off) return false;
+        *host_out = base + EWRAM_OFFSET + (uint64_t)off;
+        return true;
+    }
+    if (gba_addr >= IWRAM_GBA_BASE && gba_addr < IWRAM_GBA_BASE + IWRAM_SIZE) {
+        uint32_t off = gba_addr - IWRAM_GBA_BASE;
+        if (len > IWRAM_SIZE - off) return false;
+        *host_out = base + IWRAM_OFFSET + (uint64_t)off;
+        return true;
+    }
+    return false;
+}
+
+static bool read_host_mem(int mem_fd, uint64_t host_addr, uint8_t *buf, size_t len) {
+    size_t done = 0;
+    while (done < len) {
+        ssize_t r = pread(mem_fd, buf + done, len - done, (off_t)(host_addr + done));
+        if (r < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (r == 0) return false;
+        done += (size_t)r;
+    }
+    return true;
+}
+
+static bool read_gba_mem(const ReaderCtx *ctx, uint32_t gba_addr, uint8_t *buf, size_t len) {
+    if (ctx->mem_fd < 0 || ctx->gpsp_base == 0) return false;
+    uint64_t host_addr = 0;
+    if (!translate_gba_addr(ctx->gpsp_base, gba_addr, len, &host_addr)) return false;
+    return read_host_mem(ctx->mem_fd, host_addr, buf, len);
+}
+
+static bool find_rom_path(char *out, size_t cap) {
+    static const char *const history_paths[] = {
+        "/storage/emulated/0/RetroArch/playlists/builtin/content_history.lpl",
+        "/storage/emulated/0/Android/data/com.retroarch.aarch64/files/content_history.lpl",
+        "/storage/emulated/0/RetroArch/content_history.lpl"
+    };
+
+    out[0] = '\0';
+    for (size_t i = 0; i < sizeof(history_paths) / sizeof(history_paths[0]); i++) {
+        int fd = open(history_paths[i], O_RDONLY);
+        if (fd < 0) continue;
+
+        char *buf = (char *)malloc(65536);
+        if (!buf) {
+            close(fd);
+            continue;
+        }
+        ssize_t n = read(fd, buf, 65535);
+        close(fd);
+        if (n <= 0) {
+            free(buf);
+            continue;
+        }
+        buf[n] = '\0';
+
+        const char *items = strstr(buf, "\"items\"");
+        if (!items) {
+            free(buf);
+            continue;
+        }
+        const char *path_key = strstr(items, "\"path\"");
+        if (!path_key) {
+            free(buf);
+            continue;
+        }
+        const char *colon = strchr(path_key + 6, ':');
+        if (!colon) {
+            free(buf);
+            continue;
+        }
+        const char *q = strchr(colon + 1, '"');
+        if (!q) {
+            free(buf);
+            continue;
+        }
+        q++;
+
+        size_t pos = 0;
+        while (*q && *q != '"' && pos + 1 < cap) {
+            if (*q == '\\' && *(q + 1) != '\0') {
+                q++;
+                if (*q == 'n') out[pos++] = '\n';
+                else if (*q == 'r') out[pos++] = '\r';
+                else if (*q == 't') out[pos++] = '\t';
+                else out[pos++] = *q;
+                q++;
+            } else {
+                out[pos++] = *q++;
+            }
+        }
+        out[pos] = '\0';
+        free(buf);
+        if (pos > 0) return true;
+    }
+    return false;
+}
+
+static bool has_gba_ext(const char *path) {
+    size_t len = strlen(path);
+    return len >= 4 && strcasecmp(path + len - 4, ".gba") == 0;
+}
+
+static bool read_gba_game_code(const char *rom_path, char code_out[5]) {
+    code_out[0] = '\0';
+    if (!rom_path || !*rom_path || !has_gba_ext(rom_path)) return false;
+
+    int fd = open(rom_path, O_RDONLY);
+    if (fd < 0) return false;
+
+    uint8_t buf[4];
+    ssize_t n = pread(fd, buf, 4, 0xAC);
+    close(fd);
+    if (n != 4) return false;
+
+    for (int i = 0; i < 4; i++) {
+        if (!isalnum(buf[i])) return false;
+        code_out[i] = (char)buf[i];
+    }
+    code_out[4] = '\0';
+    return true;
+}
+
+static const Gen3Layout *select_layout(const char *game_code) {
+    if (!game_code || strlen(game_code) != 4) return &LAYOUT_EMERALD_US;
+    if (strncmp(game_code, "BPE", 3) == 0) {
+        return (game_code[3] == 'J') ? &LAYOUT_RSE_JP : &LAYOUT_EMERALD_US;
+    }
+    if (strncmp(game_code, "BPR", 3) == 0 || strncmp(game_code, "BPG", 3) == 0) {
+        return (game_code[3] == 'J') ? &LAYOUT_FRLG_JP : &LAYOUT_FRLG_US;
+    }
+    if (strncmp(game_code, "AXV", 3) == 0 || strncmp(game_code, "AXP", 3) == 0) {
+        char reg = game_code[3];
+        if (reg == 'J') return &LAYOUT_RSE_JP;
+        if (reg == 'D' || reg == 'F' || reg == 'I' || reg == 'S') return &LAYOUT_RS_EU;
+        return &LAYOUT_RS_US;
+    }
+    return &LAYOUT_EMERALD_US;
+}
+
+static bool verify_gen3_mon_checksum(const uint8_t *mon,
+                                     uint32_t *pid_out,
+                                     uint32_t *otid_out,
+                                     uint16_t *stored_cs_out,
+                                     uint16_t *calc_cs_out) {
+    uint32_t personality = read_le32(mon + 0);
+    uint32_t otid = read_le32(mon + 4);
+    uint16_t stored_cs = read_le16(mon + 28);
+    *pid_out = personality;
+    *otid_out = otid;
+    *stored_cs_out = stored_cs;
+
+    if (personality == 0 && otid == 0) {
+        *calc_cs_out = 0;
+        return false;
+    }
+
+    uint32_t key = otid ^ personality;
+    uint32_t sum = 0;
+    for (int i = 0; i < 12; i++) {
+        uint32_t dec = read_le32(mon + 32 + i * 4) ^ key;
+        sum += (dec & 0xFFFFU) + (dec >> 16);
+    }
+    uint16_t calc_cs = (uint16_t)(sum & 0xFFFFU);
+    *calc_cs_out = calc_cs;
+    return calc_cs == stored_cs;
+}
+
+static void print_hex(FILE *out, const uint8_t *buf, size_t len) {
+    static const char hex[] = "0123456789ABCDEF";
+    for (size_t i = 0; i < len; i++) {
+        fputc(hex[(buf[i] >> 4) & 0xF], out);
+        fputc(hex[buf[i] & 0xF], out);
+    }
+}
+
+static void print_json_str(FILE *out, const char *s) {
+    fputc('"', out);
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p == '"' || *p == '\\') {
+            fputc('\\', out);
+            fputc((int)*p, out);
+        } else if (*p == '\n') {
+            fputs("\\n", out);
+        } else if (*p == '\r') {
+            fputs("\\r", out);
+        } else if (*p == '\t') {
+            fputs("\\t", out);
+        } else if (*p < 0x20) {
+            fprintf(out, "\\u%04x", *p);
+        } else {
+            fputc((int)*p, out);
+        }
+    }
+    fputc('"', out);
+}
+
+static int run_probe(ReaderCtx *ctx) {
+    if (!refresh_ctx(ctx)) {
+        if (ctx->pid <= 0) {
+            printf("STATUS=NO_PROCESS\n");
+            printf("ERROR=Process %s not found\n", TARGET_PROCESS);
+        } else if (ctx->gpsp_base == 0) {
+            printf("STATUS=NO_CORE\n");
+            printf("PID=%d\n", (int)ctx->pid);
+            printf("ERROR=%s not mapped in /proc/%d/maps\n", TARGET_CORE, (int)ctx->pid);
+        } else {
+            printf("STATUS=OPEN_MEM_FAILED\n");
+            printf("PID=%d\n", (int)ctx->pid);
+            printf("GPSP_BASE=0x%" PRIx64 "\n", ctx->gpsp_base);
+            printf("ERROR=Cannot open /proc/%d/mem: %s\n", (int)ctx->pid, strerror(errno));
+        }
+        return 1;
+    }
+
+    char rom_path[512] = {0};
+    char game_code[5] = {0};
+    find_rom_path(rom_path, sizeof(rom_path));
+    read_gba_game_code(rom_path, game_code);
+    const Gen3Layout *layout = select_layout(game_code);
+
+    uint8_t *ewram = (uint8_t *)malloc(EWRAM_SIZE);
+    uint8_t *iwram = (uint8_t *)malloc(IWRAM_SIZE);
+    if (!ewram || !iwram) {
+        free(ewram);
+        free(iwram);
+        printf("STATUS=OOM\n");
+        return 1;
+    }
+
+    bool ewram_read_ok = read_gba_mem(ctx, EWRAM_GBA_BASE, ewram, EWRAM_SIZE);
+    bool iwram_read_ok = read_gba_mem(ctx, IWRAM_GBA_BASE, iwram, IWRAM_SIZE);
+
+    printf("STATUS=%s\n", (ewram_read_ok && iwram_read_ok) ? "OK" : "READ_ERROR");
+    printf("PID=%d\n", (int)ctx->pid);
+    printf("GPSP_PATH=%s\n", ctx->so_path);
+    printf("GPSP_BASE=0x%" PRIx64 "\n", ctx->gpsp_base);
+    printf("GPSP_SIZE=%" PRIu64 "\n", ctx->gpsp_size);
+    if (ctx->gpsp_size != 0 && ctx->gpsp_size != EXPECTED_CORE_SIZE) {
+        printf("WARNING=gpsp_libretro_android.so size %" PRIu64 " differs from expected %" PRIu64 "\n",
+               ctx->gpsp_size, EXPECTED_CORE_SIZE);
+    }
+    printf("EWRAM_ADDR=0x%" PRIx64 " EWRAM_MAPPED=%d EWRAM_READ_256K=%s\n",
+           ctx->gpsp_base + EWRAM_OFFSET, ctx->ewram_mapped ? 1 : 0, ewram_read_ok ? "OK" : "FAIL");
+    printf("IWRAM_ADDR=0x%" PRIx64 " IWRAM_MAPPED=%d IWRAM_READ_32K=%s\n",
+           ctx->gpsp_base + IWRAM_OFFSET, ctx->iwram_mapped ? 1 : 0, iwram_read_ok ? "OK" : "FAIL");
+    printf("ROM_PATH=%s\n", rom_path[0] ? rom_path : "(unknown)");
+    printf("GAME_CODE=%s\n", game_code[0] ? game_code : "(unknown)");
+    printf("LAYOUT=%s\n", layout->name);
+
+    free(ewram);
+    free(iwram);
+    if (!ewram_read_ok || !iwram_read_ok) return 1;
+
+    uint8_t party_count = 0;
+    uint8_t seed0_buf[2] = {0};
+    uint8_t seed_buf[4] = {0};
+    uint8_t party_buf[PARTY_BYTES] = {0};
+    uint8_t enemy_buf[MON_SIZE] = {0};
+
+    if (!read_gba_mem(ctx, layout->party_count, &party_count, 1) ||
+        !read_gba_mem(ctx, layout->seed0, seed0_buf, sizeof(seed0_buf)) ||
+        !read_gba_mem(ctx, layout->seed, seed_buf, sizeof(seed_buf)) ||
+        !read_gba_mem(ctx, layout->party, party_buf, sizeof(party_buf)) ||
+        !read_gba_mem(ctx, layout->enemy, enemy_buf, sizeof(enemy_buf))) {
+        printf("GEN3_READ=FAIL\n");
+        return 1;
+    }
+
+    uint16_t seed0 = read_le16(seed0_buf);
+    uint32_t seed = read_le32(seed_buf);
+    printf("INITIAL_SEED=0x%04X (addr=0x%08X)\n", seed0, layout->seed0);
+    printf("CURRENT_SEED=0x%08X (addr=0x%08X)\n", seed, layout->seed);
+    printf("PARTY_COUNT=%u (addr=0x%08X)\n", (unsigned)party_count, layout->party_count);
+
+    int slots_to_show = (party_count <= 6) ? (int)party_count : 6;
+    for (int i = 0; i < slots_to_show; i++) {
+        const uint8_t *m = party_buf + (i * MON_SIZE);
+        uint32_t pid = 0, otid = 0;
+        uint16_t cs_stored = 0, cs_calc = 0;
+        bool cs_ok = verify_gen3_mon_checksum(m, &pid, &otid, &cs_stored, &cs_calc);
+        uint8_t level = m[84];
+        uint16_t hp = read_le16(m + 86);
+        uint16_t max_hp = read_le16(m + 88);
+        printf("PARTY[%d]: PID=0x%08X OTID=0x%08X Lv=%u HP=%u/%u Checksum=%s (0x%04X/0x%04X)\n",
+               i + 1, pid, otid, (unsigned)level, (unsigned)hp, (unsigned)max_hp,
+               cs_ok ? "OK" : "FAIL", cs_stored, cs_calc);
+    }
+
+    {
+        uint32_t pid = 0, otid = 0;
+        uint16_t cs_stored = 0, cs_calc = 0;
+        bool cs_ok = verify_gen3_mon_checksum(enemy_buf, &pid, &otid, &cs_stored, &cs_calc);
+        uint8_t level = enemy_buf[84];
+        uint16_t hp = read_le16(enemy_buf + 86);
+        uint16_t max_hp = read_le16(enemy_buf + 88);
+        printf("ENEMY[1]: PID=0x%08X OTID=0x%08X Lv=%u HP=%u/%u Checksum=%s (0x%04X/0x%04X)\n",
+               pid, otid, (unsigned)level, (unsigned)hp, (unsigned)max_hp,
+               cs_ok ? "OK" : "FAIL", cs_stored, cs_calc);
+    }
+
+    return 0;
+}
+
+static bool ensure_connected(ReaderCtx *ctx) {
+    if (ctx->mem_fd >= 0 && ctx->pid > 0 && kill(ctx->pid, 0) == 0) {
+        return true;
+    }
+    return refresh_ctx(ctx);
+}
+
+static bool read_gba_mem_retry(ReaderCtx *ctx, uint32_t gba_addr, uint8_t *buf, size_t len) {
+    if (!ensure_connected(ctx)) return false;
+    if (read_gba_mem(ctx, gba_addr, buf, len)) return true;
+    close_ctx(ctx);
+    if (!refresh_ctx(ctx)) return false;
+    return read_gba_mem(ctx, gba_addr, buf, len);
+}
+
+static int print_snapshot_json(ReaderCtx *ctx,
+                               uint32_t party_addr,
+                               uint32_t party_count_addr,
+                               uint32_t enemy_addr,
+                               uint32_t seed_addr,
+                               uint32_t seed0_addr) {
+    if (!ensure_connected(ctx)) {
+        const char *st = (ctx->pid <= 0) ? "NO_PROCESS" :
+                         (ctx->gpsp_base == 0) ? "NO_CORE" : "OPEN_MEM_FAILED";
+        printf("{\"status\":\"%s\",\"pid\":%d}\n", st, (int)ctx->pid);
+        return 1;
+    }
+
+    uint8_t party_count = 0;
+    uint8_t seed0_buf[2] = {0};
+    uint8_t seed_buf[4] = {0};
+    uint8_t party_buf[PARTY_BYTES] = {0};
+    uint8_t enemy_buf[MON_SIZE] = {0};
+
+    if (!read_gba_mem_retry(ctx, party_count_addr, &party_count, 1) ||
+        !read_gba_mem(ctx, seed0_addr, seed0_buf, sizeof(seed0_buf)) ||
+        !read_gba_mem(ctx, seed_addr, seed_buf, sizeof(seed_buf)) ||
+        !read_gba_mem(ctx, party_addr, party_buf, sizeof(party_buf)) ||
+        !read_gba_mem(ctx, enemy_addr, enemy_buf, sizeof(enemy_buf))) {
+        printf("{\"status\":\"READ_ERROR\",\"pid\":%d}\n", (int)ctx->pid);
+        return 1;
+    }
+
+    char rom_path[512] = {0};
+    char game_code[5] = {0};
+    find_rom_path(rom_path, sizeof(rom_path));
+    read_gba_game_code(rom_path, game_code);
+
+    printf("{\"status\":\"OK\",\"pid\":%d,\"gpspBase\":\"0x%" PRIx64 "\",\"gpspSize\":%" PRIu64 ",",
+           (int)ctx->pid, ctx->gpsp_base, ctx->gpsp_size);
+    printf("\"romPath\":");
+    print_json_str(stdout, rom_path);
+    printf(",\"gameCode\":");
+    print_json_str(stdout, game_code);
+    printf(",\"partyCount\":%u,\"seed0\":%u,\"seed\":%u,\"partyHex\":\"",
+           (unsigned)party_count, (unsigned)read_le16(seed0_buf), (unsigned)read_le32(seed_buf));
+    print_hex(stdout, party_buf, sizeof(party_buf));
+    printf("\",\"enemyHex\":\"");
+    print_hex(stdout, enemy_buf, sizeof(enemy_buf));
+    printf("\"}\n");
+    return 0;
+}
+
+static int run_read_cmd(ReaderCtx *ctx, uint32_t gba_addr, size_t len) {
+    if (len == 0 || len > EWRAM_SIZE) {
+        fprintf(stderr, "Invalid length %zu (1..%u)\n", len, EWRAM_SIZE);
+        return 1;
+    }
+    uint8_t *buf = (uint8_t *)malloc(len);
+    if (!buf) return 1;
+
+    if (!read_gba_mem_retry(ctx, gba_addr, buf, len)) {
+        free(buf);
+        fprintf(stderr, "Failed to read GBA 0x%08X (%zu bytes)\n", gba_addr, len);
+        return 1;
+    }
+
+    print_hex(stdout, buf, len);
+    fputc('\n', stdout);
+    free(buf);
+    return 0;
+}
+
+static int run_daemon(ReaderCtx *ctx) {
+    char line[512];
+    while (fgets(line, sizeof(line), stdin) != NULL) {
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
+            line[--len] = '\0';
+        }
+        if (len == 0) continue;
+
+        if (strcmp(line, "QUIT") == 0) {
+            printf("{\"status\":\"BYE\"}\n");
+            fflush(stdout);
+            break;
+        } else if (strcmp(line, "PROBE") == 0) {
+            if (!refresh_ctx(ctx)) {
+                const char *st = (ctx->pid <= 0) ? "NO_PROCESS" :
+                                 (ctx->gpsp_base == 0) ? "NO_CORE" : "OPEN_MEM_FAILED";
+                printf("{\"status\":\"%s\",\"pid\":%d}\n", st, (int)ctx->pid);
+            } else {
+                char rom_path[512] = {0};
+                char game_code[5] = {0};
+                find_rom_path(rom_path, sizeof(rom_path));
+                read_gba_game_code(rom_path, game_code);
+                printf("{\"status\":\"OK\",\"pid\":%d,\"gpspBase\":\"0x%" PRIx64
+                       "\",\"gpspSize\":%" PRIu64 ",\"ewramMapped\":%s,\"iwramMapped\":%s,\"romPath\":",
+                       (int)ctx->pid, ctx->gpsp_base, ctx->gpsp_size,
+                       ctx->ewram_mapped ? "true" : "false",
+                       ctx->iwram_mapped ? "true" : "false");
+                print_json_str(stdout, rom_path);
+                printf(",\"gameCode\":");
+                print_json_str(stdout, game_code);
+                printf("}\n");
+            }
+            fflush(stdout);
+        } else if (strncmp(line, "SNAP ", 5) == 0) {
+            uint32_t party = 0, pcount = 0, enemy = 0, seed = 0, seed0 = 0;
+            if (sscanf(line + 5, "%x %x %x %x %x", &party, &pcount, &enemy, &seed, &seed0) == 5) {
+                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0);
+            } else {
+                printf("{\"status\":\"BAD_ARGS\"}\n");
+            }
+            fflush(stdout);
+        } else if (strncmp(line, "READ ", 5) == 0) {
+            uint32_t addr = 0;
+            size_t rlen = 0;
+            if (sscanf(line + 5, "%x %zu", &addr, &rlen) == 2 && rlen > 0 && rlen <= EWRAM_SIZE) {
+                uint8_t *buf = (uint8_t *)malloc(rlen);
+                if (buf && read_gba_mem_retry(ctx, addr, buf, rlen)) {
+                    printf("{\"status\":\"OK\",\"hex\":\"");
+                    print_hex(stdout, buf, rlen);
+                    printf("\"}\n");
+                } else {
+                    printf("{\"status\":\"READ_ERROR\"}\n");
+                }
+                free(buf);
+            } else {
+                printf("{\"status\":\"BAD_ARGS\"}\n");
+            }
+            fflush(stdout);
+        } else {
+            printf("{\"status\":\"UNKNOWN_CMD\"}\n");
+            fflush(stdout);
+        }
+    }
+    return 0;
+}
+
+static volatile sig_atomic_t g_touch_stop = 0;
+
+static void handle_touch_sig(int sig) {
+    (void)sig;
+    g_touch_stop = 1;
+}
+
+static bool find_input_device_by_name(const char *target_name, char *dev_out, size_t cap) {
+    DIR *dir = opendir("/sys/class/input");
+    if (!dir) return false;
+
+    struct dirent *ent;
+    bool found = false;
+    while ((ent = readdir(dir)) != NULL) {
+        if (strncmp(ent->d_name, "event", 5) != 0) continue;
+
+        char name_path[256];
+        snprintf(name_path, sizeof(name_path), "/sys/class/input/%s/device/name", ent->d_name);
+        int fd = open(name_path, O_RDONLY);
+        if (fd < 0) continue;
+
+        char name[128];
+        ssize_t n = read(fd, name, sizeof(name) - 1);
+        close(fd);
+        if (n <= 0) continue;
+
+        name[n] = '\0';
+        size_t len = strlen(name);
+        while (len > 0 && (name[len - 1] == '\n' || name[len - 1] == '\r')) {
+            name[--len] = '\0';
+        }
+        if (strcmp(name, target_name) == 0) {
+            snprintf(dev_out, cap, "/dev/input/%s", ent->d_name);
+            found = true;
+            break;
+        }
+    }
+    closedir(dir);
+    return found;
+}
+
+static uint64_t monotonic_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * UINT64_C(1000) + (uint64_t)(ts.tv_nsec / 1000000L);
+}
+
+static int run_touch_grab(const char *target_name) {
+    char dev_path[128] = {0};
+    if (!find_input_device_by_name(target_name, dev_path, sizeof(dev_path))) {
+        fprintf(stderr, "Touch device '%s' not found\n", target_name);
+        return 1;
+    }
+
+    int fd = open(dev_path, O_RDONLY | O_NONBLOCK);
+    if (fd < 0) {
+        fprintf(stderr, "Cannot open %s: %s\n", dev_path, strerror(errno));
+        return 1;
+    }
+
+    int grabbed = 0;
+    if (ioctl(fd, EVIOCGRAB, 1) < 0) {
+        fprintf(stderr, "EVIOCGRAB warning on %s: %s\n", dev_path, strerror(errno));
+    } else {
+        grabbed = 1;
+    }
+    fprintf(stderr, "TOUCH_OPEN %s grab=%d\n", dev_path, grabbed);
+    fflush(stderr);
+
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = handle_touch_sig;
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
+
+    int slot = 0;
+    int cur_x = -1;
+    int cur_y = -1;
+    bool touching = false;
+    bool was_touching = false;
+    uint64_t last_tap_ms = 0;
+
+    while (!g_touch_stop) {
+        struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
+        int pr = poll(&pfd, 1, 250);
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (pr == 0) continue;
+        if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) break;
+
+        struct input_event ev;
+        for (;;) {
+            ssize_t r = read(fd, &ev, sizeof(ev));
+            if (r < 0) {
+                if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+                if (errno == EINTR) continue;
+                g_touch_stop = 1;
+                break;
+            }
+            if (r != (ssize_t)sizeof(ev)) break;
+
+            if (ev.type == EV_ABS) {
+                if (ev.code == ABS_MT_SLOT) {
+                    slot = ev.value;
+                } else if (slot == 0) {
+                    if (ev.code == ABS_MT_POSITION_X || ev.code == ABS_X) {
+                        cur_x = ev.value;
+                    } else if (ev.code == ABS_MT_POSITION_Y || ev.code == ABS_Y) {
+                        cur_y = ev.value;
+                    } else if (ev.code == ABS_MT_TRACKING_ID) {
+                        touching = (ev.value >= 0);
+                    }
+                }
+            } else if (ev.type == EV_KEY && ev.code == BTN_TOUCH) {
+                touching = (ev.value != 0);
+            } else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
+                if (was_touching && !touching && cur_x >= 0 && cur_y >= 0) {
+                    uint64_t now = monotonic_ms();
+                    if (now - last_tap_ms >= 120) {
+                        printf("TAP %d %d\n", cur_x, cur_y);
+                        fflush(stdout);
+                        last_tap_ms = now;
+                    }
+                }
+                was_touching = touching;
+            }
+        }
+    }
+
+    if (grabbed) ioctl(fd, EVIOCGRAB, 0);
+    close(fd);
+    return 0;
+}
+
+static void print_usage(const char *prog) {
+    fprintf(stderr,
+            "Usage:\n"
+            "  %s [--probe]\n"
+            "  %s --read <hex_gba_addr> <dec_len>\n"
+            "  %s --snapshot <party_hex> <party_count_hex> <enemy_hex> <seed_hex> <seed0_hex>\n"
+            "  %s --daemon\n"
+            "  %s --touch [device_name]\n",
+            prog, prog, prog, prog, prog);
+}
+
+int main(int argc, char **argv) {
+    ReaderCtx ctx = {
+        .pid = -1,
+        .gpsp_base = 0,
+        .gpsp_size = 0,
+        .so_path = {0},
+        .ewram_mapped = false,
+        .iwram_mapped = false,
+        .mem_fd = -1
+    };
+
+    int rc = 0;
+    if (argc == 1 || strcmp(argv[1], "--probe") == 0) {
+        rc = run_probe(&ctx);
+    } else if (strcmp(argv[1], "--read") == 0) {
+        if (argc != 4) {
+            print_usage(argv[0]);
+            rc = 2;
+        } else {
+            uint32_t addr = (uint32_t)strtoul(argv[2], NULL, 16);
+            size_t len = (size_t)strtoul(argv[3], NULL, 10);
+            rc = run_read_cmd(&ctx, addr, len);
+        }
+    } else if (strcmp(argv[1], "--snapshot") == 0) {
+        if (argc != 7) {
+            print_usage(argv[0]);
+            rc = 2;
+        } else {
+            uint32_t party = (uint32_t)strtoul(argv[2], NULL, 16);
+            uint32_t pcount = (uint32_t)strtoul(argv[3], NULL, 16);
+            uint32_t enemy = (uint32_t)strtoul(argv[4], NULL, 16);
+            uint32_t seed = (uint32_t)strtoul(argv[5], NULL, 16);
+            uint32_t seed0 = (uint32_t)strtoul(argv[6], NULL, 16);
+            rc = print_snapshot_json(&ctx, party, pcount, enemy, seed, seed0);
+        }
+    } else if (strcmp(argv[1], "--daemon") == 0) {
+        rc = run_daemon(&ctx);
+    } else if (strcmp(argv[1], "--touch") == 0) {
+        const char *dev_name = (argc >= 3) ? argv[2] : "gt9xx-0";
+        rc = run_touch_grab(dev_name);
+    } else {
+        print_usage(argv[0]);
+        rc = 2;
+    }
+
+    close_ctx(&ctx);
+    return rc;
+}
