@@ -132,6 +132,16 @@ class Gen3DecoderTest {
         assertEquals("Ralts", SpeciesTable.getName(392))
         assertEquals("Chimecho", SpeciesTable.getName(411))
         assertFalse(SpeciesTable.isValidSpecies(412))
+
+        assertEquals("+1 SpA", SpeciesTable.getEvYield(1))
+        assertEquals("+1 Atk +1 SpA +1 SpD", SpeciesTable.getEvYield(230))
+        assertEquals("+1 Atk", SpeciesTable.getEvYield(283))
+        assertEquals("+1 Spe", SpeciesTable.getEvYield(288))
+        assertEquals("+2 HP", SpeciesTable.getEvYield(303))
+        assertEquals("+1 SpA", SpeciesTable.getEvYield(392))
+        assertEquals("+1 Atk +1 SpA +1 Spe", SpeciesTable.getEvYield(410))
+        assertEquals("+1 SpA +1 SpD", SpeciesTable.getEvYield(411))
+        assertEquals("-", SpeciesTable.getEvYield(0))
     }
 
     @Test

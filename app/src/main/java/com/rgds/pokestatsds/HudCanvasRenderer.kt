@@ -186,14 +186,16 @@ object HudCanvasRenderer {
             val natureWidth = textPaint.measureText(natureStr)
             drawText(canvas, "Lv ${activeMon.level}", rightEdge - natureWidth - 12f, 82f, COLOR_CYAN, 14f, sansBoldTypeface, Paint.Align.RIGHT)
 
-            val meta = "PID: %s   HPwr: %s (%d)   TID: %05d  SID: %05d".format(
+            val meta = "PID: %s  HPwr: %s (%d)  TID: %05d  SID: %05d".format(
                 activeMon.pidHex,
                 activeMon.hiddenPower.type,
                 activeMon.hiddenPower.power,
                 activeMon.tid,
                 activeMon.sid
             )
-            drawText(canvas, meta, 24f, 111f, COLOR_TEXT_MUTED, 12f, monoTypeface, Paint.Align.LEFT)
+            drawText(canvas, meta, 24f, 111f, COLOR_TEXT_MUTED, 11f, monoTypeface, Paint.Align.LEFT)
+            val evYield = "EV Yield: ${SpeciesTable.getEvYield(activeMon.speciesId)}"
+            drawText(canvas, evYield, 616f, 111f, COLOR_GREEN, 11f, monoBoldTypeface, Paint.Align.RIGHT)
         }
 
         // 3. Stats Table Card
