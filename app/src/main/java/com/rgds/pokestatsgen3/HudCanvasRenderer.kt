@@ -1,4 +1,4 @@
-package com.rgds.pokestatsds
+package com.rgds.pokestatsgen3
 
 import android.graphics.Canvas
 import android.graphics.Color
@@ -59,7 +59,7 @@ object HudCanvasRenderer {
             x += w + 5f
         }
     }
-    private val gameBadgeRect = RectF(476f, 14f, 584f, 46f)
+    private val gameBadgeRect = RectF(476f, 12f, 584f, 48f)
     private val closeRect = RectF(592f, 12f, 630f, 48f)
     private val headerRect = RectF(10f, 56f, 630f, 126f)
     private val shinyBadgeRect = RectF(552f, 64f, 618f, 84f)

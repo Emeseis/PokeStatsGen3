@@ -5,7 +5,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="PokéStats DS">
+        android:label="PokéStats Gen 3">
 
         <activity
             android:name=".MainActivity"

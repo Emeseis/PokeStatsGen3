@@ -1,4 +1,4 @@
-package com.rgds.pokestatsds
+package com.rgds.pokestatsgen3
 
 import java.io.File
 

@@ -1,4 +1,4 @@
-package com.rgds.pokestatsds
+package com.rgds.pokestatsgen3
 
 data class Gen3GameConfig(
     val code: String,

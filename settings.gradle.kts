@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PokeStatsDS"
+rootProject.name = "PokeStatsGen3"
 include(":app")

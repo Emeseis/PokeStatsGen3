@@ -1,4 +1,4 @@
-package com.rgds.pokestatsds
+package com.rgds.pokestatsgen3
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -26,7 +26,7 @@ class BootReceiver : BroadcastReceiver() {
                 val proc = ProcessBuilder(
                     "su",
                     "-c",
-                    "setsid /data/adb/service.d/pokestatsds.sh </dev/null >/dev/null 2>&1"
+                    "setsid /data/adb/service.d/pokestatsgen3.sh </dev/null >/dev/null 2>&1"
                 ).redirectErrorStream(true).start()
                 proc.waitFor()
             }

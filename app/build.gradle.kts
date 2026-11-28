@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.rgds.pokestatsds"
+    namespace = "com.rgds.pokestatsgen3"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.rgds.pokestatsds"
+        applicationId = "com.rgds.pokestatsgen3"
         minSdk = 34
         targetSdk = 34
         versionCode = 1

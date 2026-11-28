@@ -1,4 +1,4 @@
-package com.rgds.pokestatsds
+package com.rgds.pokestatsgen3
 
 import android.app.Activity
 import android.graphics.Color
@@ -37,7 +37,7 @@ class MainActivity : Activity() {
         }
 
         val title = TextView(this).apply {
-            text = "PokéStats DS"
+            text = "PokéStats Gen 3"
             setTextColor(Color.parseColor("#56B6F7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             typeface = Typeface.DEFAULT_BOLD
