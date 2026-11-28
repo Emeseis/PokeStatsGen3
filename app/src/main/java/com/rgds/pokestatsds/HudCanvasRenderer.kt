@@ -45,6 +45,11 @@ object HudCanvasRenderer {
     private val COLOR_AMBER = Color.parseColor("#FFB74D")
     private val COLOR_SHINY_BG = Color.parseColor("#2A220F")
     private val COLOR_AUTO_ON_BG = Color.parseColor("#183229")
+    private val COLOR_GAME_EMERALD = Color.parseColor("#10B981")
+    private val COLOR_GAME_RUBY = Color.parseColor("#EF4444")
+    private val COLOR_GAME_SAPPHIRE = Color.parseColor("#3B82F6")
+    private val COLOR_GAME_FIRERED = Color.parseColor("#FF7043")
+    private val COLOR_GAME_LEAFGREEN = Color.parseColor("#A3E635")
 
     private val tabRects = ArrayList<RectF>(7).apply {
         var x = 10f
@@ -142,10 +147,11 @@ object HudCanvasRenderer {
             drawCenteredText(canvas, tabLabels[i], rect, fg, 12f, sansBoldTypeface, alpha)
         }
 
-        drawPill(canvas, gameBadgeRect, 8f, COLOR_CARD, COLOR_BORDER, 255)
-        drawCenteredText(canvas, state.gameShortName, gameBadgeRect, COLOR_ACCENT, 12f, sansBoldTypeface, 255)
+        val gameColor = resolveGameColor(state.gameShortName)
+        drawPill(canvas, gameBadgeRect, 8f, COLOR_CARD, gameColor, 255)
+        drawCenteredText(canvas, state.gameShortName, gameBadgeRect, gameColor, 12f, sansBoldTypeface, 255)
 
-        drawPill(canvas, closeRect, 8f, COLOR_CARD, COLOR_BORDER, 255)
+        drawPill(canvas, closeRect, 8f, COLOR_CARD, COLOR_RED_SOFT, 255)
         drawCenteredText(canvas, "\u00D7", closeRect, COLOR_RED_SOFT, 18f, sansBoldTypeface, 255)
 
         // 2. Active Pokemon Header Card
@@ -312,7 +318,7 @@ object HudCanvasRenderer {
         drawCenteredText(canvas, "Brightness: ${state.activeBrightnessMode.label}", brightnessRect, COLOR_ACCENT, 12f, sansBoldTypeface, 255)
 
         drawPill(canvas, sleepRect, 8f, COLOR_CARD, COLOR_BORDER, 255)
-        drawCenteredText(canvas, "Hide Screen", sleepRect, COLOR_TEXT_SECONDARY, 12f, sansBoldTypeface, 255)
+        drawCenteredText(canvas, "Turn Off Screen", sleepRect, COLOR_TEXT_SECONDARY, 12f, sansBoldTypeface, 255)
     }
 
     fun hitTest(x: Float, y: Float, state: OverlayUiState): HudAction? {
@@ -337,6 +343,17 @@ object HudCanvasRenderer {
         if (containsWithSlop(brightnessRect, x, y, slop)) return HudAction.CycleBrightness
         if (containsWithSlop(sleepRect, x, y, slop)) return HudAction.Sleep
         return null
+    }
+
+    private fun resolveGameColor(gameShortName: String): Int {
+        return when {
+            gameShortName.startsWith("Emerald", ignoreCase = true) -> COLOR_GAME_EMERALD
+            gameShortName.startsWith("Ruby", ignoreCase = true) -> COLOR_GAME_RUBY
+            gameShortName.startsWith("Sapphire", ignoreCase = true) -> COLOR_GAME_SAPPHIRE
+            gameShortName.startsWith("FireRed", ignoreCase = true) -> COLOR_GAME_FIRERED
+            gameShortName.startsWith("LeafGreen", ignoreCase = true) -> COLOR_GAME_LEAFGREEN
+            else -> COLOR_ACCENT
+        }
     }
 
     private fun containsWithSlop(rect: RectF, x: Float, y: Float, slop: Float): Boolean {

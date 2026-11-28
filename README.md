@@ -6,7 +6,7 @@ HUD em tempo real de status de Pokémon Gen 3 (Ruby, Sapphire, Emerald, FireRed 
 
 - **100% passivo e seguro para RetroAchievements Hardcore:** lê a RAM do core `gpSP` externamente via `/proc/<pid>/mem` (`O_RDONLY` + `pread`), sem `ptrace` e sem modificar o emulador.
 - **HUD nativo no SurfaceFlinger:** aparece automaticamente na tela de baixo ao abrir um Pokémon Gen 3 compatível e desaparece ao fechar o jogo, **sem nunca tirar o foco dos controles físicos** na tela de cima.
-- **Touch isolado na tela inferior:** alterna entre `WILD` e `P1`–`P6`, alterna `Auto-Wild` (inicia `OFF` com `P1` selecionado para facilitar soft-reset de iniciais), controle de brilho (`Sync` / `Dim`) e `Hide Screen`.
+- **Touch isolado na tela inferior:** alterna entre `WILD` e `P1`–`P6`, alterna `Auto-Wild` (inicia `OFF` com `P1` selecionado para facilitar soft-reset de iniciais), controle de brilho (`Sync` / `Dim`) e `Turn Off Screen`.
 - **Dados em tempo real:** Nickname/Espécie, Nível, Natureza (+10% / -10%), indicador `★ SHINY`, PID, Hidden Power (tipo e poder), TID/SID, Stats, IVs (com destaque visual para `31`, `28+` e `0`), EVs e totais.
 - **Auto-start no boot e suporte a Deep Sleep / tampa:** gerenciado via script watchdog em `/data/adb/service.d/pokestatsds.sh`.
 
