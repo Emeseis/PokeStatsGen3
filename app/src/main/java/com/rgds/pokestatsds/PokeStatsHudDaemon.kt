@@ -7,6 +7,7 @@ import android.os.Process
 import android.view.Surface
 import android.view.SurfaceControl
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.lang.reflect.Method
 import kotlin.system.exitProcess
@@ -16,7 +17,10 @@ object PokeStatsHudDaemon {
     private const val BOTTOM_LAYER_STACK = 0
     private const val ACTIVE_POLL_MS = 150L
     private const val IDLE_POLL_MS = 1500L
+    private const val DISMISSED_POLL_MS = 250L
     private const val TOUCH_DEVICE_NAME = "gt9xx-0"
+    const val REOPEN_SIGNAL_PATH = "/data/local/tmp/pokestatsds_show"
+    const val DISMISSED_FLAG_PATH = "/data/local/tmp/pokestatsds_dismissed"
 
     private val lock = Any()
     private lateinit var binaryPath: String
@@ -31,6 +35,8 @@ object PokeStatsHudDaemon {
     private var touchThread: Thread? = null
 
     private var sessionActive = false
+    private var dismissedByUser = false
+    private var dismissedProbeTicks = 0
     private var gameIdentifiedByRom = false
     private var hadValidParty = false
     private var detectedGame: Gen3GameConfig? = null
@@ -86,9 +92,13 @@ object PokeStatsHudDaemon {
         binaryPath = args[0]
         memoryReader = MemoryReader(binaryPath, useSu = false)
 
+        clearDismissedFlag()
+        runCatching { File(REOPEN_SIGNAL_PATH).delete() }
+
         Runtime.getRuntime().addShutdownHook(Thread {
             running = false
             synchronized(lock) {
+                clearDismissedFlag()
                 hideHud(restoreBacklight = sessionActive && brightnessMode != BrightnessMode.SYNC)
                 releaseSurface()
                 memoryReader.close()
@@ -104,7 +114,11 @@ object PokeStatsHudDaemon {
                 t.printStackTrace()
                 false
             }
-            val sleepMs = if (active) ACTIVE_POLL_MS else IDLE_POLL_MS
+            val sleepMs = when {
+                active -> ACTIVE_POLL_MS
+                dismissedByUser -> DISMISSED_POLL_MS
+                else -> IDLE_POLL_MS
+            }
             try {
                 Thread.sleep(sleepMs)
             } catch (_: InterruptedException) {
@@ -114,9 +128,26 @@ object PokeStatsHudDaemon {
     }
 
     private fun pollOnce(): Boolean {
+        if (consumeReopenSignal()) {
+            synchronized(lock) {
+                dismissedByUser = false
+                dismissedProbeTicks = 0
+                clearDismissedFlag()
+            }
+            println("HUD reopen requested")
+        }
+
         if (isSystemPaused()) {
             onPausedOrInactive(restoreOnWake = false)
             return false
+        }
+
+        if (dismissedByUser) {
+            dismissedProbeTicks++
+            if (dismissedProbeTicks < 6) {
+                return false
+            }
+            dismissedProbeTicks = 0
         }
 
         val probe = memoryReader.probe()
@@ -124,6 +155,11 @@ object PokeStatsHudDaemon {
             detectedGame = null
             lastRomPath = ""
             lastGameCode = ""
+            if (dismissedByUser) {
+                dismissedByUser = false
+                dismissedProbeTicks = 0
+                clearDismissedFlag()
+            }
             onPausedOrInactive(restoreOnWake = true)
             return false
         }
@@ -134,8 +170,17 @@ object PokeStatsHudDaemon {
             hadValidParty = false
             lastEnemySignature = null
             wasEnemyAlive = false
+            if (dismissedByUser) {
+                dismissedByUser = false
+                dismissedProbeTicks = 0
+                clearDismissedFlag()
+            }
             lastRomPath = probe.romPath
             lastGameCode = probe.gameCode
+        }
+
+        if (dismissedByUser) {
+            return false
         }
 
         val game = resolveGameConfig(probe)
@@ -436,6 +481,17 @@ object PokeStatsHudDaemon {
                     brightnessMode = activeBrightnessMode
                     backlightController.sync(brightnessMode, overlayVisible = true)
                 }
+                HudAction.Close -> {
+                    dismissedByUser = true
+                    dismissedProbeTicks = 0
+                    writeDismissedFlag()
+                    sessionActive = false
+                    lastState = null
+                    brightnessMode = activeBrightnessMode
+                    hideHud(restoreBacklight = true)
+                    println("HUD dismissed by user")
+                    return
+                }
             }
             val updated = state.copy(
                 selectedTab = selectedTab,
@@ -446,5 +502,24 @@ object PokeStatsHudDaemon {
             lastState = updated
             showAndRenderHud(updated)
         }
+    }
+
+    private fun consumeReopenSignal(): Boolean {
+        val f = File(REOPEN_SIGNAL_PATH)
+        if (!f.exists()) return false
+        runCatching { f.delete() }
+        return true
+    }
+
+    private fun writeDismissedFlag() {
+        runCatching {
+            val f = File(DISMISSED_FLAG_PATH)
+            f.writeText("1")
+            f.setReadable(true, false)
+        }
+    }
+
+    private fun clearDismissedFlag() {
+        runCatching { File(DISMISSED_FLAG_PATH).delete() }
     }
 }

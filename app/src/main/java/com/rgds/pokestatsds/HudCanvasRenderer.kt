@@ -22,6 +22,7 @@ sealed class HudAction {
     data object CycleBrightness : HudAction()
     data object Sleep : HudAction()
     data object Wake : HudAction()
+    data object Close : HudAction()
 }
 
 object HudCanvasRenderer {
@@ -53,7 +54,8 @@ object HudCanvasRenderer {
             x += w + 5f
         }
     }
-    private val gameBadgeRect = RectF(518f, 14f, 630f, 46f)
+    private val gameBadgeRect = RectF(476f, 14f, 584f, 46f)
+    private val closeRect = RectF(592f, 12f, 630f, 48f)
     private val headerRect = RectF(10f, 56f, 630f, 126f)
     private val shinyBadgeRect = RectF(552f, 64f, 618f, 84f)
     private val tableRect = RectF(10f, 134f, 630f, 414f)
@@ -142,6 +144,9 @@ object HudCanvasRenderer {
 
         drawPill(canvas, gameBadgeRect, 8f, COLOR_CARD, COLOR_BORDER, 255)
         drawCenteredText(canvas, state.gameShortName, gameBadgeRect, COLOR_ACCENT, 12f, sansBoldTypeface, 255)
+
+        drawPill(canvas, closeRect, 8f, COLOR_CARD, COLOR_BORDER, 255)
+        drawCenteredText(canvas, "\u00D7", closeRect, COLOR_RED_SOFT, 18f, sansBoldTypeface, 255)
 
         // 2. Active Pokemon Header Card
         val activeMon = if (state.selectedTab == 0) state.enemy else state.party.getOrNull(state.selectedTab - 1)
@@ -327,6 +332,7 @@ object HudCanvasRenderer {
             }
         }
 
+        if (containsWithSlop(closeRect, x, y, slop)) return HudAction.Close
         if (containsWithSlop(autoWildRect, x, y, slop)) return HudAction.ToggleAutoWild
         if (containsWithSlop(brightnessRect, x, y, slop)) return HudAction.CycleBrightness
         if (containsWithSlop(sleepRect, x, y, slop)) return HudAction.Sleep

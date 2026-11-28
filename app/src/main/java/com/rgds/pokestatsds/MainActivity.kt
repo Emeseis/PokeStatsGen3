@@ -8,12 +8,26 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.io.File
 
 class MainActivity : Activity() {
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        Thread { BootReceiver.startNativeDaemon() }.start()
+        val wasDismissed = File(PokeStatsHudDaemon.DISMISSED_FLAG_PATH).exists()
+        Thread {
+            if (wasDismissed) {
+                signalHudReopen()
+            }
+            BootReceiver.startNativeDaemon()
+        }.start()
+
+        if (wasDismissed) {
+            finish()
+            overridePendingTransition(0, 0)
+            return
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -45,5 +59,16 @@ class MainActivity : Activity() {
         root.addView(info)
 
         setContentView(root)
+    }
+
+    private fun signalHudReopen() {
+        runCatching {
+            val proc = ProcessBuilder(
+                "su",
+                "-c",
+                "touch ${PokeStatsHudDaemon.REOPEN_SIGNAL_PATH}"
+            ).redirectErrorStream(true).start()
+            proc.waitFor()
+        }
     }
 }
