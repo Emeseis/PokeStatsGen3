@@ -54,7 +54,8 @@ data class DecodedPokemon(
     val moves: List<Int>,
     val pp: List<Int>,
     val isEgg: Boolean,
-    val checksumValid: Boolean
+    val checksumValid: Boolean,
+    val abilitySlot: Int = 0
 ) {
     val pidHex: String get() = "%08X".format(personality)
 }
@@ -282,6 +283,7 @@ object Gen3Decoder {
 
         val headerFlags = bytes[offset + 19].toInt() and 0xFF
         val isEgg = ((headerFlags ushr 2) and 1) != 0 || ((ivFlags ushr 30) and 1L) != 0L
+        val abilitySlot = ((ivFlags ushr 31) and 1L).toInt()
         val shinyValue = (((key ushr 16) and 0xFFFFL) xor (key and 0xFFFFL)).toInt()
         val nature = getNature((personality % 25L).toInt())
 
@@ -307,7 +309,8 @@ object Gen3Decoder {
             moves = moves,
             pp = pp,
             isEgg = isEgg,
-            checksumValid = true
+            checksumValid = true,
+            abilitySlot = abilitySlot
         )
     }
 
