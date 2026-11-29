@@ -44,6 +44,13 @@ done
             fi
         fi
 
+        if [ -f "$LOG" ]; then
+            LOG_SIZE=$(/system/bin/wc -c < "$LOG" 2>/dev/null | /system/bin/tr -d " \r\n")
+            if [ -n "$LOG_SIZE" ] && [ "$LOG_SIZE" -gt 262144 ] 2>/dev/null; then
+                /system/bin/mv -f "$LOG" "$LOG.old" 2>/dev/null || : > "$LOG"
+            fi
+        fi
+
         echo "[$(/system/bin/date)] Starting pokestatsgen3_hud (apk=$APK_PATH reader=$READER)" >> "$LOG"
         CLASSPATH="$APK_PATH" /system/bin/app_process64 /system/bin --nice-name=pokestatsgen3_hud com.rgds.pokestatsgen3.PokeStatsHudDaemon "$READER" >> "$LOG" 2>&1
         echo "[$(/system/bin/date)] pokestatsgen3_hud exited ($?), restarting in 3s..." >> "$LOG"

@@ -3,6 +3,8 @@ package com.rgds.pokestatsgen3
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import java.io.File
+import java.util.concurrent.TimeUnit
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,12 +25,16 @@ class BootReceiver : BroadcastReceiver() {
     companion object {
         fun startNativeDaemon() {
             runCatching {
+                val nullFile = File("/dev/null")
                 val proc = ProcessBuilder(
                     "su",
                     "-c",
                     "setsid /data/adb/service.d/pokestatsgen3.sh </dev/null >/dev/null 2>&1"
-                ).redirectErrorStream(true).start()
-                proc.waitFor()
+                )
+                    .redirectOutput(ProcessBuilder.Redirect.to(nullFile))
+                    .redirectError(ProcessBuilder.Redirect.to(nullFile))
+                    .start()
+                proc.waitFor(5, TimeUnit.SECONDS)
             }
         }
     }

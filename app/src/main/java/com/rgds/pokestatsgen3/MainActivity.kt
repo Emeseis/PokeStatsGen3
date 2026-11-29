@@ -9,9 +9,9 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
-    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -25,7 +25,7 @@ class MainActivity : Activity() {
 
         if (wasDismissed) {
             finish()
-            overridePendingTransition(0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
             return
         }
 
@@ -63,12 +63,16 @@ class MainActivity : Activity() {
 
     private fun signalHudReopen() {
         runCatching {
+            val nullFile = File("/dev/null")
             val proc = ProcessBuilder(
                 "su",
                 "-c",
                 "touch ${PokeStatsHudDaemon.REOPEN_SIGNAL_PATH}"
-            ).redirectErrorStream(true).start()
-            proc.waitFor()
+            )
+                .redirectOutput(ProcessBuilder.Redirect.to(nullFile))
+                .redirectError(ProcessBuilder.Redirect.to(nullFile))
+                .start()
+            proc.waitFor(3, TimeUnit.SECONDS)
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.rgds.pokestatsgen3
 
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 enum class BrightnessMode(val label: String) {
     SYNC("Sync"),
@@ -8,25 +9,27 @@ enum class BrightnessMode(val label: String) {
     SLEEP("Sleep")
 }
 
-class BacklightController {
+class BacklightController(
+    private val intReader: (String, Int) -> Int = ::readIntFile,
+    private val brightnessWriter: (Int) -> Boolean = ::writeBottomBrightnessSysfs
+) {
     private var lastBottomWritten: Int = -1
 
-    fun readTopBrightness(): Int = readIntFile(TOP_BRIGHTNESS_PATH, -1)
+    fun readTopBrightness(): Int = intReader(TOP_BRIGHTNESS_PATH, -1)
 
-    fun readBottomBrightness(): Int = readIntFile(BOTTOM_BRIGHTNESS_PATH, -1)
+    fun readBottomBrightness(): Int = intReader(BOTTOM_BRIGHTNESS_PATH, -1)
 
     fun sync(mode: BrightnessMode, overlayVisible: Boolean) {
         val target = computeTargetBrightness(mode, overlayVisible)
         if (target < 0) return
 
         val currentBottom = readBottomBrightness()
-        if (currentBottom == target && lastBottomWritten == target) return
-        if (currentBottom == target && target == 0) {
-            lastBottomWritten = 0
+        if (currentBottom == target) {
+            lastBottomWritten = target
             return
         }
 
-        if (writeBottomBrightness(target)) {
+        if (brightnessWriter(target)) {
             lastBottomWritten = target
         }
     }
@@ -39,7 +42,7 @@ class BacklightController {
             lastBottomWritten = top
             return
         }
-        if (writeBottomBrightness(top)) {
+        if (brightnessWriter(top)) {
             lastBottomWritten = top
         }
     }
@@ -56,34 +59,36 @@ class BacklightController {
         }
     }
 
-    private fun readIntFile(path: String, fallback: Int): Int {
-        return try {
-            File(path).readText().trim().toIntOrNull() ?: fallback
-        } catch (_: Exception) {
-            fallback
-        }
-    }
-
-    private fun writeBottomBrightness(value: Int): Boolean {
-        val clamped = value.coerceIn(0, 255)
-        return try {
-            val file = File(BOTTOM_BRIGHTNESS_PATH)
-            if (file.canWrite()) {
-                file.writeText("$clamped\n")
-                true
-            } else {
-                val proc = ProcessBuilder("su", "-c", "echo $clamped > $BOTTOM_BRIGHTNESS_PATH")
-                    .redirectErrorStream(true)
-                    .start()
-                proc.waitFor() == 0
-            }
-        } catch (_: Exception) {
-            false
-        }
-    }
-
     companion object {
         const val TOP_BRIGHTNESS_PATH = "/sys/class/backlight/backlight1/brightness"
         const val BOTTOM_BRIGHTNESS_PATH = "/sys/class/backlight/backlight/brightness"
+
+        private fun readIntFile(path: String, fallback: Int): Int {
+            return try {
+                File(path).readText().trim().toIntOrNull() ?: fallback
+            } catch (_: Exception) {
+                fallback
+            }
+        }
+
+        private fun writeBottomBrightnessSysfs(value: Int): Boolean {
+            val clamped = value.coerceIn(0, 255)
+            return try {
+                val file = File(BOTTOM_BRIGHTNESS_PATH)
+                if (file.canWrite()) {
+                    file.writeText("$clamped\n")
+                    true
+                } else {
+                    val nullFile = File("/dev/null")
+                    val proc = ProcessBuilder("su", "-c", "echo $clamped > $BOTTOM_BRIGHTNESS_PATH")
+                        .redirectOutput(ProcessBuilder.Redirect.to(nullFile))
+                        .redirectError(ProcessBuilder.Redirect.to(nullFile))
+                        .start()
+                    proc.waitFor(2, TimeUnit.SECONDS) && proc.exitValue() == 0
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 }

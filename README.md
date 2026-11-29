@@ -13,6 +13,7 @@ Second-screen addon for **GammaOS Core 1.4.4** on the **Anbernic RGDS**, designe
 - **Native SurfaceFlinger HUD:** renders directly onto the bottom screen (`640×480`), **without ever stealing hardware button focus** from the top screen.
 - **Isolated bottom-screen touch:** switch between `WILD` and `P1`–`P6`, toggle `Auto-Wild` (defaults to `ON` with `P1` selected on game launch), brightness control (defaults to `Dim`; toggles between `Dim` / `Sync`), `Turn Off Screen` (turns off the bottom screen backlight until you tap the screen again to wake it), and a top-right **`X`** button to close the HUD.
 - **Real-time stats:** Nickname/Species, Level, Nature (+10% / -10%), `★ SHINY` indicator, EV Yield, PID, Hidden Power (type and base power), TID/SID, Stats, IVs (highlighting `31`, `28+`, and `0`), EVs, and totals.
+- **Gen 3 Type Defenses table:** displays 4×/2× weaknesses, resistances, and immunities for the active Pokémon (with pre-Fairy Gen 3 type chart and defensive abilities such as Levitate, Wonder Guard, Thick Fat, Flash Fire, Water Absorb, and Volt Absorb).
 
 ## Build & Deploy Prerequisites
 
@@ -36,6 +37,6 @@ The script automatically:
 ## Project Structure
 
 - `native/` — Native C helper (`pokestats_reader.c`) for passive `gpSP` RAM reading and touch input (`gt9xx-0`), plus `build.ps1`.
-- `app/src/main/java/com/rgds/pokestatsgen3/` — Gen 3 decoder (`Gen3Decoder.kt`, `Gen3Games.kt`, `SpeciesTable.kt`), memory bridge (`MemoryReader.kt`), HUD state machine (`HudSessionState.kt`), `Canvas` renderer (`HudCanvasRenderer.kt`), backlight controller (`BacklightController.kt`), and SurfaceFlinger daemon (`PokeStatsHudDaemon.kt`).
+- `app/src/main/java/com/rgds/pokestatsgen3/` — Gen 3 decoder (`Gen3Decoder.kt`, `Gen3Games.kt`, `Gen3TypeChart.kt`, `SpeciesTable.kt`), memory bridge (`MemoryReader.kt`), HUD state & layout (`HudSessionState.kt`, `HudLayout.kt`), `Canvas` renderer (`HudCanvasRenderer.kt`), backlight & touch (`BacklightController.kt`, `TouchGrabber.kt`), and SurfaceFlinger daemon (`PokeStatsHudDaemon.kt`).
 - `app/src/test/` — Unit tests validated against a real Pokémon Emerald memory dump from the RGDS, plus HUD state machine tests.
 - `scripts/` — Boot/watchdog script (`pokestatsgen3.sh`) and full installer (`install.ps1`).

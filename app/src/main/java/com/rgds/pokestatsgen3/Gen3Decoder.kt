@@ -22,8 +22,7 @@ data class NatureInfo(
     val summary: String
         get() {
             if (increasedStatIndex == decreasedStatIndex) return "Neutral"
-            val labels = arrayOf("HP", "Atk", "Def", "SpA", "SpD", "Spe")
-            return "+${labels[increasedStatIndex]} / -${labels[decreasedStatIndex]}"
+            return "+${Gen3Decoder.STAT_SHORT_LABELS[increasedStatIndex]} / -${Gen3Decoder.STAT_SHORT_LABELS[decreasedStatIndex]}"
         }
 }
 
@@ -63,6 +62,8 @@ data class DecodedPokemon(
 object Gen3Decoder {
     const val MON_SIZE = 100
     const val PARTY_SIZE = 6
+
+    internal val STAT_SHORT_LABELS = arrayOf("HP", "Atk", "Def", "SpA", "SpD", "Spe")
 
     private val NATURE_NAMES = arrayOf(
         "HARDY", "LONELY", "BRAVE", "ADAMANT", "NAUGHTY",
@@ -281,6 +282,12 @@ object Gen3Decoder {
             ((ss[1][2] ushr 24) and 0xFFL).toInt()
         )
 
+        val language = bytes[offset + 18].toInt() and 0xFF
+        val useJapaneseCharmap = when (language) {
+            1 -> true
+            in 2..7 -> false
+            else -> isJapanese
+        }
         val headerFlags = bytes[offset + 19].toInt() and 0xFF
         val isEgg = ((headerFlags ushr 2) and 1) != 0 || ((ivFlags ushr 30) and 1L) != 0L
         val abilitySlot = ((ivFlags ushr 31) and 1L).toInt()
@@ -292,8 +299,8 @@ object Gen3Decoder {
             otId = otId,
             tid = (otId and 0xFFFFL).toInt(),
             sid = ((otId ushr 16) and 0xFFFFL).toInt(),
-            nickname = decodeString(bytes, offset + 8, 10, isJapanese),
-            otName = decodeString(bytes, offset + 20, 7, isJapanese),
+            nickname = decodeString(bytes, offset + 8, 10, useJapaneseCharmap),
+            otName = decodeString(bytes, offset + 20, 7, useJapaneseCharmap),
             speciesId = speciesId,
             speciesName = SpeciesTable.getName(speciesId),
             level = level,

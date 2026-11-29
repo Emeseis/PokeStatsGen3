@@ -12,6 +12,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/prctl.h>
 #include <sys/types.h>
 #include <linux/input.h>
 #include <poll.h>
@@ -42,6 +43,12 @@ typedef struct {
     bool ewram_mapped;
     bool iwram_mapped;
     int mem_fd;
+    int cached_hist_idx;
+    time_t cached_hist_mtime_sec;
+    long cached_hist_mtime_nsec;
+    off_t cached_hist_size;
+    char cached_rom_path[512];
+    char cached_game_code[5];
 } ReaderCtx;
 
 typedef struct {
@@ -104,6 +111,22 @@ static void close_ctx(ReaderCtx *ctx) {
     ctx->iwram_mapped = false;
 }
 
+static bool is_retroarch_pid(pid_t pid) {
+    if (pid <= 0) return false;
+    char cmd_path[128];
+    snprintf(cmd_path, sizeof(cmd_path), "/proc/%d/cmdline", (int)pid);
+    int fd = open(cmd_path, O_RDONLY);
+    if (fd < 0) return false;
+
+    char buf[256];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return false;
+
+    buf[n] = '\0';
+    return strcmp(buf, TARGET_PROCESS) == 0;
+}
+
 static pid_t find_retroarch_pid(void) {
     DIR *dir = opendir("/proc");
     if (!dir) return -1;
@@ -113,19 +136,9 @@ static pid_t find_retroarch_pid(void) {
     while ((ent = readdir(dir)) != NULL) {
         if (!is_numeric_str(ent->d_name)) continue;
 
-        char cmd_path[128];
-        snprintf(cmd_path, sizeof(cmd_path), "/proc/%s/cmdline", ent->d_name);
-        int fd = open(cmd_path, O_RDONLY);
-        if (fd < 0) continue;
-
-        char buf[256];
-        ssize_t n = read(fd, buf, sizeof(buf) - 1);
-        close(fd);
-        if (n <= 0) continue;
-
-        buf[n] = '\0';
-        if (strcmp(buf, TARGET_PROCESS) == 0) {
-            found = (pid_t)strtol(ent->d_name, NULL, 10);
+        pid_t pid = (pid_t)strtol(ent->d_name, NULL, 10);
+        if (is_retroarch_pid(pid)) {
+            found = pid;
             break;
         }
     }
@@ -157,6 +170,8 @@ static bool find_gpsp_base(pid_t pid,
 
     uint64_t base = 0;
     bool found_base = false;
+    uint64_t ewram_start = 0, ewram_end = 0, ewram_cov = 0;
+    uint64_t iwram_start = 0, iwram_end = 0, iwram_cov = 0;
     char line[1024];
 
     if (so_path_out && so_path_cap > 0) so_path_out[0] = '\0';
@@ -175,56 +190,51 @@ static bool find_gpsp_base(pid_t pid,
                    &start, &end, perms, &offset, &path_pos) < 4) {
             continue;
         }
-        if (path_pos <= 0 || line[path_pos] == '\0') continue;
 
-        const char *path = line + path_pos;
-        while (*path == ' ' || *path == '\t') path++;
-        if (*path == '\0') continue;
+        if (!found_base) {
+            if (path_pos <= 0 || line[path_pos] == '\0') continue;
 
-        if (perms[0] == 'r' && perms[2] == 'x' && offset == 0 && path_ends_with_core(path)) {
-            base = start;
-            found_base = true;
-            if (so_path_out && so_path_cap > 0) {
-                snprintf(so_path_out, so_path_cap, "%s", path);
+            const char *path = line + path_pos;
+            while (*path == ' ' || *path == '\t') path++;
+            if (*path == '\0') continue;
+
+            if (perms[0] == 'r' && perms[2] == 'x' && offset == 0 && path_ends_with_core(path)) {
+                base = start;
+                found_base = true;
+                if (so_path_out && so_path_cap > 0) {
+                    snprintf(so_path_out, so_path_cap, "%s", path);
+                }
+                struct stat st;
+                if (so_size_out && stat(path, &st) == 0) {
+                    *so_size_out = (uint64_t)st.st_size;
+                }
+                ewram_start = base + EWRAM_OFFSET;
+                ewram_end = ewram_start + EWRAM_SIZE;
+                ewram_cov = ewram_start;
+
+                iwram_start = base + IWRAM_OFFSET;
+                iwram_end = iwram_start + IWRAM_SIZE;
+                iwram_cov = iwram_start;
             }
-            struct stat st;
-            if (so_size_out && stat(path, &st) == 0) {
-                *so_size_out = (uint64_t)st.st_size;
+        }
+
+        if (found_base && perms[0] == 'r') {
+            if (start <= ewram_cov && end > ewram_cov) {
+                ewram_cov = end;
             }
-            break;
+            if (start <= iwram_cov && end > iwram_cov) {
+                iwram_cov = end;
+            }
+            if (ewram_cov >= ewram_end && iwram_cov >= iwram_end) {
+                break;
+            }
         }
     }
 
+    fclose(fp);
     if (!found_base) {
-        fclose(fp);
         return false;
     }
-
-    uint64_t ewram_start = base + EWRAM_OFFSET;
-    uint64_t ewram_end = ewram_start + EWRAM_SIZE;
-    uint64_t ewram_cov = ewram_start;
-
-    uint64_t iwram_start = base + IWRAM_OFFSET;
-    uint64_t iwram_end = iwram_start + IWRAM_SIZE;
-    uint64_t iwram_cov = iwram_start;
-
-    rewind(fp);
-    while (fgets(line, sizeof(line), fp) != NULL) {
-        uint64_t start = 0, end = 0;
-        char perms[16] = {0};
-        if (sscanf(line, "%" SCNx64 "-%" SCNx64 " %15s", &start, &end, perms) < 3) {
-            continue;
-        }
-        if (perms[0] != 'r') continue;
-
-        if (start <= ewram_cov && end > ewram_cov) {
-            ewram_cov = end;
-        }
-        if (start <= iwram_cov && end > iwram_cov) {
-            iwram_cov = end;
-        }
-    }
-    fclose(fp);
 
     *base_out = base;
     if (ewram_mapped_out) *ewram_mapped_out = (ewram_cov >= ewram_end);
@@ -233,7 +243,7 @@ static bool find_gpsp_base(pid_t pid,
 }
 
 static bool refresh_ctx(ReaderCtx *ctx) {
-    pid_t pid = find_retroarch_pid();
+    pid_t pid = (ctx->pid > 0 && is_retroarch_pid(ctx->pid)) ? ctx->pid : find_retroarch_pid();
     if (pid <= 0) {
         close_ctx(ctx);
         return false;
@@ -321,71 +331,105 @@ static bool read_gba_mem(const ReaderCtx *ctx, uint32_t gba_addr, uint8_t *buf, 
     return read_host_mem(ctx->mem_fd, host_addr, buf, len);
 }
 
-static bool find_rom_path(char *out, size_t cap) {
-    static const char *const history_paths[] = {
-        "/storage/emulated/0/RetroArch/playlists/builtin/content_history.lpl",
-        "/storage/emulated/0/Android/data/com.retroarch.aarch64/files/content_history.lpl",
-        "/storage/emulated/0/RetroArch/content_history.lpl"
-    };
+static int hex_val(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+    if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+    return -1;
+}
 
+static void append_utf8(char *out, size_t cap, size_t *pos, uint32_t cp) {
+    if (cp == 0) return;
+    if (cp < 0x80U) {
+        if (*pos + 1 < cap) {
+            out[(*pos)++] = (char)cp;
+        }
+    } else if (cp < 0x800U) {
+        if (*pos + 2 < cap) {
+            out[(*pos)++] = (char)(0xC0U | (cp >> 6));
+            out[(*pos)++] = (char)(0x80U | (cp & 0x3FU));
+        }
+    } else if (cp <= 0xFFFFU) {
+        if (*pos + 3 < cap) {
+            out[(*pos)++] = (char)(0xE0U | (cp >> 12));
+            out[(*pos)++] = (char)(0x80U | ((cp >> 6) & 0x3FU));
+            out[(*pos)++] = (char)(0x80U | (cp & 0x3FU));
+        }
+    }
+}
+
+static bool parse_rom_path_from_history(const char *history_path, char *out, size_t cap) {
     out[0] = '\0';
-    for (size_t i = 0; i < sizeof(history_paths) / sizeof(history_paths[0]); i++) {
-        int fd = open(history_paths[i], O_RDONLY);
-        if (fd < 0) continue;
+    int fd = open(history_path, O_RDONLY);
+    if (fd < 0) return false;
 
-        char *buf = (char *)malloc(65536);
-        if (!buf) {
-            close(fd);
-            continue;
-        }
-        ssize_t n = read(fd, buf, 65535);
+    char *buf = (char *)malloc(65536);
+    if (!buf) {
         close(fd);
-        if (n <= 0) {
-            free(buf);
-            continue;
-        }
-        buf[n] = '\0';
+        return false;
+    }
+    ssize_t n = read(fd, buf, 65535);
+    close(fd);
+    if (n <= 0) {
+        free(buf);
+        return false;
+    }
+    buf[n] = '\0';
 
-        const char *items = strstr(buf, "\"items\"");
-        if (!items) {
-            free(buf);
-            continue;
-        }
-        const char *path_key = strstr(items, "\"path\"");
-        if (!path_key) {
-            free(buf);
-            continue;
-        }
-        const char *colon = strchr(path_key + 6, ':');
-        if (!colon) {
-            free(buf);
-            continue;
-        }
-        const char *q = strchr(colon + 1, '"');
-        if (!q) {
-            free(buf);
-            continue;
-        }
-        q++;
+    const char *items = strstr(buf, "\"items\"");
+    if (!items) {
+        free(buf);
+        return false;
+    }
+    const char *path_key = strstr(items, "\"path\"");
+    if (!path_key) {
+        free(buf);
+        return false;
+    }
+    const char *colon = strchr(path_key + 6, ':');
+    if (!colon) {
+        free(buf);
+        return false;
+    }
+    const char *q = strchr(colon + 1, '"');
+    if (!q) {
+        free(buf);
+        return false;
+    }
+    q++;
 
-        size_t pos = 0;
-        while (*q && *q != '"' && pos + 1 < cap) {
-            if (*q == '\\' && *(q + 1) != '\0') {
+    size_t pos = 0;
+    while (*q && *q != '"' && pos + 1 < cap) {
+        if (*q == '\\' && *(q + 1) != '\0') {
+            q++;
+            if (*q == 'n') {
+                out[pos++] = '\n';
                 q++;
-                if (*q == 'n') out[pos++] = '\n';
-                else if (*q == 'r') out[pos++] = '\r';
-                else if (*q == 't') out[pos++] = '\t';
-                else out[pos++] = *q;
+            } else if (*q == 'r') {
+                out[pos++] = '\r';
                 q++;
+            } else if (*q == 't') {
+                out[pos++] = '\t';
+                q++;
+            } else if (*q == 'u' && q[1] && q[2] && q[3] && q[4]) {
+                int h0 = hex_val(q[1]), h1 = hex_val(q[2]), h2 = hex_val(q[3]), h3 = hex_val(q[4]);
+                if (h0 >= 0 && h1 >= 0 && h2 >= 0 && h3 >= 0) {
+                    uint32_t cp = ((uint32_t)h0 << 12) | ((uint32_t)h1 << 8) | ((uint32_t)h2 << 4) | (uint32_t)h3;
+                    append_utf8(out, cap, &pos, cp);
+                    q += 5;
+                } else {
+                    out[pos++] = *q++;
+                }
             } else {
                 out[pos++] = *q++;
             }
+        } else {
+            out[pos++] = *q++;
         }
-        out[pos] = '\0';
-        free(buf);
-        if (pos > 0) return true;
     }
-    return false;
+    out[pos] = '\0';
+    free(buf);
+    return pos > 0;
 }
 
 static bool has_gba_ext(const char *path) {
@@ -406,11 +450,55 @@ static bool read_gba_game_code(const char *rom_path, char code_out[5]) {
     if (n != 4) return false;
 
     for (int i = 0; i < 4; i++) {
-        if (!isalnum(buf[i])) return false;
+        if (!isalnum((unsigned char)buf[i])) return false;
         code_out[i] = (char)buf[i];
     }
     code_out[4] = '\0';
     return true;
+}
+
+static bool resolve_rom_info(ReaderCtx *ctx, char *rom_out, size_t rom_cap, char code_out[5]) {
+    static const char *const history_paths[] = {
+        "/storage/emulated/0/RetroArch/playlists/builtin/content_history.lpl",
+        "/storage/emulated/0/Android/data/com.retroarch.aarch64/files/content_history.lpl",
+        "/storage/emulated/0/RetroArch/content_history.lpl"
+    };
+
+    rom_out[0] = '\0';
+    code_out[0] = '\0';
+
+    for (int i = 0; i < (int)(sizeof(history_paths) / sizeof(history_paths[0])); i++) {
+        struct stat st;
+        if (stat(history_paths[i], &st) != 0) continue;
+
+        if (ctx->cached_hist_idx == i &&
+            ctx->cached_hist_mtime_sec == st.st_mtim.tv_sec &&
+            ctx->cached_hist_mtime_nsec == st.st_mtim.tv_nsec &&
+            ctx->cached_hist_size == st.st_size) {
+            snprintf(rom_out, rom_cap, "%s", ctx->cached_rom_path);
+            snprintf(code_out, 5, "%s", ctx->cached_game_code);
+            return rom_out[0] != '\0';
+        }
+
+        if (parse_rom_path_from_history(history_paths[i], rom_out, rom_cap)) {
+            read_gba_game_code(rom_out, code_out);
+            ctx->cached_hist_idx = i;
+            ctx->cached_hist_mtime_sec = st.st_mtim.tv_sec;
+            ctx->cached_hist_mtime_nsec = st.st_mtim.tv_nsec;
+            ctx->cached_hist_size = st.st_size;
+            snprintf(ctx->cached_rom_path, sizeof(ctx->cached_rom_path), "%s", rom_out);
+            snprintf(ctx->cached_game_code, sizeof(ctx->cached_game_code), "%s", code_out);
+            return true;
+        }
+    }
+
+    ctx->cached_hist_idx = -1;
+    ctx->cached_hist_mtime_sec = 0;
+    ctx->cached_hist_mtime_nsec = 0;
+    ctx->cached_hist_size = 0;
+    ctx->cached_rom_path[0] = '\0';
+    ctx->cached_game_code[0] = '\0';
+    return false;
 }
 
 static const Gen3Layout *select_layout(const char *game_code) {
@@ -507,8 +595,7 @@ static int run_probe(ReaderCtx *ctx) {
 
     char rom_path[512] = {0};
     char game_code[5] = {0};
-    find_rom_path(rom_path, sizeof(rom_path));
-    read_gba_game_code(rom_path, game_code);
+    resolve_rom_info(ctx, rom_path, sizeof(rom_path), game_code);
     const Gen3Layout *layout = select_layout(game_code);
 
     uint8_t *ewram = (uint8_t *)malloc(EWRAM_SIZE);
@@ -633,14 +720,16 @@ static int print_snapshot_json(ReaderCtx *ctx,
         !read_gba_mem(ctx, seed_addr, seed_buf, sizeof(seed_buf)) ||
         !read_gba_mem(ctx, party_addr, party_buf, sizeof(party_buf)) ||
         !read_gba_mem(ctx, enemy_addr, enemy_buf, sizeof(enemy_buf))) {
-        printf("{\"status\":\"READ_ERROR\",\"pid\":%d}\n", (int)ctx->pid);
+        const char *st = (ctx->pid <= 0) ? "NO_PROCESS" :
+                         (ctx->gpsp_base == 0) ? "NO_CORE" :
+                         (ctx->mem_fd < 0) ? "OPEN_MEM_FAILED" : "READ_ERROR";
+        printf("{\"status\":\"%s\",\"pid\":%d}\n", st, (int)ctx->pid);
         return 1;
     }
 
     char rom_path[512] = {0};
     char game_code[5] = {0};
-    find_rom_path(rom_path, sizeof(rom_path));
-    read_gba_game_code(rom_path, game_code);
+    resolve_rom_info(ctx, rom_path, sizeof(rom_path), game_code);
 
     printf("{\"status\":\"OK\",\"pid\":%d,\"gpspBase\":\"0x%" PRIx64 "\",\"gpspSize\":%" PRIu64 ",",
            (int)ctx->pid, ctx->gpsp_base, ctx->gpsp_size);
@@ -678,6 +767,9 @@ static int run_read_cmd(ReaderCtx *ctx, uint32_t gba_addr, size_t len) {
 }
 
 static int run_daemon(ReaderCtx *ctx) {
+    prctl(PR_SET_PDEATHSIG, SIGTERM);
+    signal(SIGPIPE, SIG_IGN);
+
     char line[512];
     while (fgets(line, sizeof(line), stdin) != NULL) {
         size_t len = strlen(line);
@@ -698,8 +790,7 @@ static int run_daemon(ReaderCtx *ctx) {
             } else {
                 char rom_path[512] = {0};
                 char game_code[5] = {0};
-                find_rom_path(rom_path, sizeof(rom_path));
-                read_gba_game_code(rom_path, game_code);
+                resolve_rom_info(ctx, rom_path, sizeof(rom_path), game_code);
                 printf("{\"status\":\"OK\",\"pid\":%d,\"gpspBase\":\"0x%" PRIx64
                        "\",\"gpspSize\":%" PRIu64 ",\"ewramMapped\":%s,\"iwramMapped\":%s,\"romPath\":",
                        (int)ctx->pid, ctx->gpsp_base, ctx->gpsp_size,
@@ -792,6 +883,9 @@ static uint64_t monotonic_ms(void) {
 }
 
 static int run_touch_grab(const char *target_name) {
+    prctl(PR_SET_PDEATHSIG, SIGTERM);
+    signal(SIGPIPE, SIG_IGN);
+
     char dev_path[128] = {0};
     if (!find_input_device_by_name(target_name, dev_path, sizeof(dev_path))) {
         fprintf(stderr, "Touch device '%s' not found\n", target_name);
@@ -865,8 +959,10 @@ static int run_touch_grab(const char *target_name) {
                 if (was_touching && !touching && cur_x >= 0 && cur_y >= 0) {
                     uint64_t now = monotonic_ms();
                     if (now - last_tap_ms >= 120) {
-                        printf("TAP %d %d\n", cur_x, cur_y);
-                        fflush(stdout);
+                        if (printf("TAP %d %d\n", cur_x, cur_y) < 0 || fflush(stdout) != 0) {
+                            g_touch_stop = 1;
+                            break;
+                        }
                         last_tap_ms = now;
                     }
                 }
@@ -899,7 +995,13 @@ int main(int argc, char **argv) {
         .so_path = {0},
         .ewram_mapped = false,
         .iwram_mapped = false,
-        .mem_fd = -1
+        .mem_fd = -1,
+        .cached_hist_idx = -1,
+        .cached_hist_mtime_sec = 0,
+        .cached_hist_mtime_nsec = 0,
+        .cached_hist_size = 0,
+        .cached_rom_path = {0},
+        .cached_game_code = {0}
     };
 
     int rc = 0;

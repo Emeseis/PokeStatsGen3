@@ -179,7 +179,7 @@ object SpeciesTable {
         168 to "Ariados",
         169 to "Crobat",
         170 to "Chinchou",
-        171 to "Lanturne",
+        171 to "Lanturn",
         172 to "Pichu",
         173 to "Cleffa",
         174 to "Igglybuff",
@@ -452,7 +452,7 @@ object SpeciesTable {
 
     fun isValidSpecies(id: Int): Boolean = NAMES.containsKey(id)
 
-    fun getName(id: Int): String = NAMES[id] ?: "Species #"
+    fun getName(id: Int): String = NAMES[id] ?: "Species #$id"
 
     fun getEvYield(id: Int): String {
         val bits = EV_YIELDS[id] ?: return "-"

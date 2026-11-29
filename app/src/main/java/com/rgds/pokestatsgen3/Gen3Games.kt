@@ -1,5 +1,14 @@
 package com.rgds.pokestatsgen3
 
+enum class Gen3Version {
+    RUBY,
+    SAPPHIRE,
+    EMERALD,
+    FIRERED,
+    LEAFGREEN,
+    UNKNOWN
+}
+
 data class Gen3GameConfig(
     val code: String,
     val name: String,
@@ -9,7 +18,8 @@ data class Gen3GameConfig(
     val enemyAddr: Int,
     val seedAddr: Int,
     val seed0Addr: Int,
-    val isJapanese: Boolean = false
+    val isJapanese: Boolean = false,
+    val version: Gen3Version = Gen3Version.UNKNOWN
 )
 
 object Gen3Games {
@@ -21,7 +31,8 @@ object Gen3Games {
         partyCountAddr = 0x020244E9,
         enemyAddr = 0x02024744,
         seedAddr = 0x03005D80,
-        seed0Addr = 0x02020000
+        seed0Addr = 0x02020000,
+        version = Gen3Version.EMERALD
     )
 
     private val FRLG_US_LAYOUT = Gen3GameConfig(
@@ -92,46 +103,46 @@ object Gen3Games {
 
     val byCode: Map<String, Gen3GameConfig> = mapOf(
         // English (USA/EU)
-        "AXVE" to RS_US_LAYOUT.copy(code = "AXVE", name = "Ruby (USA)", shortName = "Ruby US"),
-        "AXPE" to RS_US_LAYOUT.copy(code = "AXPE", name = "Sapphire (USA)", shortName = "Sapphire US"),
-        "BPEE" to EMERALD_US_LAYOUT.copy(code = "BPEE", name = "Emerald (USA)", shortName = "Emerald US"),
-        "BPRE" to FRLG_US_LAYOUT.copy(code = "BPRE", name = "FireRed (USA)", shortName = "FireRed US"),
-        "BPGE" to FRLG_US_LAYOUT.copy(code = "BPGE", name = "LeafGreen (USA)", shortName = "LeafGreen US"),
+        "AXVE" to RS_US_LAYOUT.copy(code = "AXVE", name = "Ruby (USA)", shortName = "Ruby US", version = Gen3Version.RUBY),
+        "AXPE" to RS_US_LAYOUT.copy(code = "AXPE", name = "Sapphire (USA)", shortName = "Sapphire US", version = Gen3Version.SAPPHIRE),
+        "BPEE" to EMERALD_US_LAYOUT.copy(code = "BPEE", name = "Emerald (USA)", shortName = "Emerald US", version = Gen3Version.EMERALD),
+        "BPRE" to FRLG_US_LAYOUT.copy(code = "BPRE", name = "FireRed (USA)", shortName = "FireRed US", version = Gen3Version.FIRERED),
+        "BPGE" to FRLG_US_LAYOUT.copy(code = "BPGE", name = "LeafGreen (USA)", shortName = "LeafGreen US", version = Gen3Version.LEAFGREEN),
 
         // Deutsch
-        "AXVD" to RS_EU_LAYOUT.copy(code = "AXVD", name = "Rubin (Germany)", shortName = "Rubin DE"),
-        "AXPD" to RS_EU_LAYOUT.copy(code = "AXPD", name = "Saphir (Germany)", shortName = "Saphir DE"),
-        "BPED" to EMERALD_US_LAYOUT.copy(code = "BPED", name = "Smaragd (Germany)", shortName = "Smaragd DE"),
-        "BPRD" to FRLG_US_LAYOUT.copy(code = "BPRD", name = "Feuerrote (Germany)", shortName = "FireRed DE"),
-        "BPGD" to FRLG_US_LAYOUT.copy(code = "BPGD", name = "Blattgruene (Germany)", shortName = "LeafGreen DE"),
+        "AXVD" to RS_EU_LAYOUT.copy(code = "AXVD", name = "Rubin (Germany)", shortName = "Rubin DE", version = Gen3Version.RUBY),
+        "AXPD" to RS_EU_LAYOUT.copy(code = "AXPD", name = "Saphir (Germany)", shortName = "Saphir DE", version = Gen3Version.SAPPHIRE),
+        "BPED" to EMERALD_US_LAYOUT.copy(code = "BPED", name = "Smaragd (Germany)", shortName = "Smaragd DE", version = Gen3Version.EMERALD),
+        "BPRD" to FRLG_US_LAYOUT.copy(code = "BPRD", name = "Feuerrote (Germany)", shortName = "FireRed DE", version = Gen3Version.FIRERED),
+        "BPGD" to FRLG_US_LAYOUT.copy(code = "BPGD", name = "Blattgruene (Germany)", shortName = "LeafGreen DE", version = Gen3Version.LEAFGREEN),
 
         // French
-        "AXVF" to RS_EU_LAYOUT.copy(code = "AXVF", name = "Rubis (France)", shortName = "Rubis FR"),
-        "AXPF" to RS_EU_LAYOUT.copy(code = "AXPF", name = "Saphir (France)", shortName = "Saphir FR"),
-        "BPEF" to EMERALD_US_LAYOUT.copy(code = "BPEF", name = "Emeraude (France)", shortName = "Emeraude FR"),
-        "BPRF" to FRLG_US_LAYOUT.copy(code = "BPRF", name = "RougeFeu (France)", shortName = "FireRed FR"),
-        "BPGF" to FRLG_US_LAYOUT.copy(code = "BPGF", name = "VertFeuille (France)", shortName = "LeafGreen FR"),
+        "AXVF" to RS_EU_LAYOUT.copy(code = "AXVF", name = "Rubis (France)", shortName = "Rubis FR", version = Gen3Version.RUBY),
+        "AXPF" to RS_EU_LAYOUT.copy(code = "AXPF", name = "Saphir (France)", shortName = "Saphir FR", version = Gen3Version.SAPPHIRE),
+        "BPEF" to EMERALD_US_LAYOUT.copy(code = "BPEF", name = "Emeraude (France)", shortName = "Emeraude FR", version = Gen3Version.EMERALD),
+        "BPRF" to FRLG_US_LAYOUT.copy(code = "BPRF", name = "RougeFeu (France)", shortName = "FireRed FR", version = Gen3Version.FIRERED),
+        "BPGF" to FRLG_US_LAYOUT.copy(code = "BPGF", name = "VertFeuille (France)", shortName = "LeafGreen FR", version = Gen3Version.LEAFGREEN),
 
         // Italian
-        "AXVI" to RS_EU_LAYOUT.copy(code = "AXVI", name = "Rubino (Italy)", shortName = "Rubino IT"),
-        "AXPI" to RS_EU_LAYOUT.copy(code = "AXPI", name = "Zaffiro (Italy)", shortName = "Zaffiro IT"),
-        "BPEI" to EMERALD_US_LAYOUT.copy(code = "BPEI", name = "Smeraldo (Italy)", shortName = "Smeraldo IT"),
-        "BPRI" to FRLG_US_LAYOUT.copy(code = "BPRI", name = "RossoFuoco (Italy)", shortName = "FireRed IT"),
-        "BPGI" to FRLG_US_LAYOUT.copy(code = "BPGI", name = "VerdeFoglia (Italy)", shortName = "LeafGreen IT"),
+        "AXVI" to RS_EU_LAYOUT.copy(code = "AXVI", name = "Rubino (Italy)", shortName = "Rubino IT", version = Gen3Version.RUBY),
+        "AXPI" to RS_EU_LAYOUT.copy(code = "AXPI", name = "Zaffiro (Italy)", shortName = "Zaffiro IT", version = Gen3Version.SAPPHIRE),
+        "BPEI" to EMERALD_US_LAYOUT.copy(code = "BPEI", name = "Smeraldo (Italy)", shortName = "Smeraldo IT", version = Gen3Version.EMERALD),
+        "BPRI" to FRLG_US_LAYOUT.copy(code = "BPRI", name = "RossoFuoco (Italy)", shortName = "FireRed IT", version = Gen3Version.FIRERED),
+        "BPGI" to FRLG_US_LAYOUT.copy(code = "BPGI", name = "VerdeFoglia (Italy)", shortName = "LeafGreen IT", version = Gen3Version.LEAFGREEN),
 
         // Spanish
-        "AXVS" to RS_EU_LAYOUT.copy(code = "AXVS", name = "Rubí (Spain)", shortName = "Rubi ES"),
-        "AXPS" to RS_EU_LAYOUT.copy(code = "AXPS", name = "Safiro (Spain)", shortName = "Safiro ES"),
-        "BPES" to EMERALD_US_LAYOUT.copy(code = "BPES", name = "Esmeralda (Spain)", shortName = "Esmeralda ES"),
-        "BPRS" to FRLG_US_LAYOUT.copy(code = "BPRS", name = "RojoFuego (Spain)", shortName = "FireRed ES"),
-        "BPGS" to FRLG_US_LAYOUT.copy(code = "BPGS", name = "VerdeHoja (Spain)", shortName = "LeafGreen ES"),
+        "AXVS" to RS_EU_LAYOUT.copy(code = "AXVS", name = "Rubí (Spain)", shortName = "Rubi ES", version = Gen3Version.RUBY),
+        "AXPS" to RS_EU_LAYOUT.copy(code = "AXPS", name = "Safiro (Spain)", shortName = "Safiro ES", version = Gen3Version.SAPPHIRE),
+        "BPES" to EMERALD_US_LAYOUT.copy(code = "BPES", name = "Esmeralda (Spain)", shortName = "Esmeralda ES", version = Gen3Version.EMERALD),
+        "BPRS" to FRLG_US_LAYOUT.copy(code = "BPRS", name = "RojoFuego (Spain)", shortName = "FireRed ES", version = Gen3Version.FIRERED),
+        "BPGS" to FRLG_US_LAYOUT.copy(code = "BPGS", name = "VerdeHoja (Spain)", shortName = "LeafGreen ES", version = Gen3Version.LEAFGREEN),
 
         // Japanese
-        "AXVJ" to RSE_JP_LAYOUT.copy(code = "AXVJ", name = "Ruby (Japan)", shortName = "Ruby JP"),
-        "AXPJ" to RSE_JP_LAYOUT.copy(code = "AXPJ", name = "Sapphire (Japan)", shortName = "Sapphire JP"),
-        "BPEJ" to RSE_JP_LAYOUT.copy(code = "BPEJ", name = "Emerald (Japan)", shortName = "Emerald JP"),
-        "BPRJ" to FRLG_JP_LAYOUT.copy(code = "BPRJ", name = "FireRed (Japan)", shortName = "FireRed JP"),
-        "BPGJ" to FRLG_JP_LAYOUT.copy(code = "BPGJ", name = "LeafGreen (Japan)", shortName = "LeafGreen JP")
+        "AXVJ" to RSE_JP_LAYOUT.copy(code = "AXVJ", name = "Ruby (Japan)", shortName = "Ruby JP", version = Gen3Version.RUBY),
+        "AXPJ" to RSE_JP_LAYOUT.copy(code = "AXPJ", name = "Sapphire (Japan)", shortName = "Sapphire JP", version = Gen3Version.SAPPHIRE),
+        "BPEJ" to RSE_JP_LAYOUT.copy(code = "BPEJ", name = "Emerald (Japan)", shortName = "Emerald JP", version = Gen3Version.EMERALD),
+        "BPRJ" to FRLG_JP_LAYOUT.copy(code = "BPRJ", name = "FireRed (Japan)", shortName = "FireRed JP", version = Gen3Version.FIRERED),
+        "BPGJ" to FRLG_JP_LAYOUT.copy(code = "BPGJ", name = "LeafGreen (Japan)", shortName = "LeafGreen JP", version = Gen3Version.LEAFGREEN)
     )
 
     fun findByGameCode(gameCode: String?): Gen3GameConfig? {
@@ -142,7 +153,11 @@ object Gen3Games {
 
     fun findByRomPath(romPath: String?): Gen3GameConfig? {
         if (romPath.isNullOrBlank()) return null
-        val lower = romPath.lowercase()
+        val lower = romPath
+            .substringAfterLast('#')
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .lowercase()
 
         val regionSuffix = when {
             lower.contains("(japan)") || lower.contains("(jp)") -> 'J'

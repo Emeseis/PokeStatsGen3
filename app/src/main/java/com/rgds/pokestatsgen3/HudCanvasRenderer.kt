@@ -6,96 +6,77 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 
-data class OverlayUiState(
-    val gameShortName: String,
-    val selectedTab: Int,
-    val party: List<DecodedPokemon?>,
-    val enemy: DecodedPokemon?,
-    val autoWildEnabled: Boolean,
-    val brightnessMode: BrightnessMode,
-    val activeBrightnessMode: BrightnessMode
-)
-
-sealed class HudAction {
-    data class SelectTab(val index: Int) : HudAction()
-    data object ToggleAutoWild : HudAction()
-    data object CycleBrightness : HudAction()
-    data object Sleep : HudAction()
-    data object Wake : HudAction()
-    data object Close : HudAction()
-}
-
 object HudCanvasRenderer {
-    const val WIDTH = 640
-    const val HEIGHT = 480
+    const val WIDTH = HudLayout.WIDTH
+    const val HEIGHT = HudLayout.HEIGHT
 
-    private val COLOR_BG = Color.parseColor("#0B101D")
-    private val COLOR_CARD = Color.parseColor("#141B2D")
-    private val COLOR_ROW_EVEN = Color.parseColor("#141B2D")
-    private val COLOR_ROW_ODD = Color.parseColor("#1A233A")
-    private val COLOR_BORDER = Color.parseColor("#273654")
-    private val COLOR_TEXT_PRIMARY = Color.parseColor("#F1F5F9")
-    private val COLOR_TEXT_SECONDARY = Color.parseColor("#B8C4D9")
-    private val COLOR_TEXT_MUTED = Color.parseColor("#7D8DA8")
-    private val COLOR_ACCENT = Color.parseColor("#56B6F7")
-    private val COLOR_CYAN = Color.parseColor("#4FC3F7")
-    private val COLOR_GREEN = Color.parseColor("#69F0AE")
-    private val COLOR_RED_SOFT = Color.parseColor("#EF9A9A")
-    private val COLOR_GOLD = Color.parseColor("#FFD54F")
-    private val COLOR_AMBER = Color.parseColor("#FFB74D")
-    private val COLOR_SHINY_BG = Color.parseColor("#2A220F")
-    private val COLOR_AUTO_ON_BG = Color.parseColor("#183229")
-    private val COLOR_GAME_EMERALD = Color.parseColor("#10B981")
-    private val COLOR_GAME_RUBY = Color.parseColor("#EF4444")
-    private val COLOR_GAME_SAPPHIRE = Color.parseColor("#3B82F6")
-    private val COLOR_GAME_FIRERED = Color.parseColor("#FF7043")
-    private val COLOR_GAME_LEAFGREEN = Color.parseColor("#A3E635")
+    private const val COLOR_BG = 0xFF0B101D.toInt()
+    private const val COLOR_CARD = 0xFF141B2D.toInt()
+    private const val COLOR_ROW_EVEN = 0xFF141B2D.toInt()
+    private const val COLOR_ROW_ODD = 0xFF1A233A.toInt()
+    private const val COLOR_BORDER = 0xFF273654.toInt()
+    private const val COLOR_TEXT_PRIMARY = 0xFFF1F5F9.toInt()
+    private const val COLOR_TEXT_SECONDARY = 0xFFB8C4D9.toInt()
+    private const val COLOR_TEXT_MUTED = 0xFF7D8DA8.toInt()
+    private const val COLOR_DARK_TEXT = 0xFF111111.toInt()
+    private const val COLOR_ACCENT = 0xFF56B6F7.toInt()
+    private const val COLOR_CYAN = 0xFF4FC3F7.toInt()
+    private const val COLOR_GREEN = 0xFF69F0AE.toInt()
+    private const val COLOR_RED_SOFT = 0xFFEF9A9A.toInt()
+    private const val COLOR_GOLD = 0xFFFFD54F.toInt()
+    private const val COLOR_AMBER = 0xFFFFB74D.toInt()
+    private const val COLOR_SHINY_BG = 0xFF2A220F.toInt()
+    private const val COLOR_AUTO_ON_BG = 0xFF183229.toInt()
+    private const val COLOR_GAME_EMERALD = 0xFF10B981.toInt()
+    private const val COLOR_GAME_RUBY = 0xFFEF4444.toInt()
+    private const val COLOR_GAME_SAPPHIRE = 0xFF3B82F6.toInt()
+    private const val COLOR_GAME_FIRERED = 0xFFFF7043.toInt()
+    private const val COLOR_GAME_LEAFGREEN = 0xFFA3E635.toInt()
 
     // Multiplier text colors calibrated for dark card surfaces
-    private val COLOR_MULT_4X = Color.parseColor("#A3E635")
-    private val COLOR_MULT_2X = Color.parseColor("#34D399")
-    private val COLOR_MULT_HALF = Color.parseColor("#F87171")
-    private val COLOR_MULT_QUARTER = Color.parseColor("#DC2626")
-    private val COLOR_MULT_ZERO = Color.parseColor("#94A3B8")
+    private const val COLOR_MULT_4X = 0xFFA3E635.toInt()
+    private const val COLOR_MULT_2X = 0xFF34D399.toInt()
+    private const val COLOR_MULT_HALF = 0xFFF87171.toInt()
+    private const val COLOR_MULT_QUARTER = 0xFFDC2626.toInt()
+    private const val COLOR_MULT_ZERO = 0xFF94A3B8.toInt()
+
+    private val TAB_LABELS = arrayOf("WILD", "P1", "P2", "P3", "P4", "P5", "P6")
+    private val STAT_LABELS = arrayOf("HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed")
 
     private val TYPE_COLORS = intArrayOf(
-        Color.parseColor("#C6C6A7"), // NORMAL
-        Color.parseColor("#FF8A4C"), // FIRE
-        Color.parseColor("#60A5FA"), // WATER
-        Color.parseColor("#FACC15"), // ELECTRIC
-        Color.parseColor("#6EE76B"), // GRASS
-        Color.parseColor("#67E8F9"), // ICE
-        Color.parseColor("#E06055"), // FIGHTING
-        Color.parseColor("#C074D8"), // POISON
-        Color.parseColor("#E2C275"), // GROUND
-        Color.parseColor("#A5B4FC"), // FLYING
-        Color.parseColor("#F472B6"), // PSYCHIC
-        Color.parseColor("#B8C93A"), // BUG
-        Color.parseColor("#C9B468"), // ROCK
-        Color.parseColor("#9B88D9"), // GHOST
-        Color.parseColor("#8B74FF"), // DRAGON
-        Color.parseColor("#A8907F"), // DARK
-        Color.parseColor("#B8C4D4")  // STEEL
+        0xFFC6C6A7.toInt(), // NORMAL
+        0xFFFF8A4C.toInt(), // FIRE
+        0xFF60A5FA.toInt(), // WATER
+        0xFFFACC15.toInt(), // ELECTRIC
+        0xFF6EE76B.toInt(), // GRASS
+        0xFF67E8F9.toInt(), // ICE
+        0xFFE06055.toInt(), // FIGHTING
+        0xFFC074D8.toInt(), // POISON
+        0xFFE2C275.toInt(), // GROUND
+        0xFFA5B4FC.toInt(), // FLYING
+        0xFFF472B6.toInt(), // PSYCHIC
+        0xFFB8C93A.toInt(), // BUG
+        0xFFC9B468.toInt(), // ROCK
+        0xFF9B88D9.toInt(), // GHOST
+        0xFF8B74FF.toInt(), // DRAGON
+        0xFFA8907F.toInt(), // DARK
+        0xFFB8C4D4.toInt()  // STEEL
     )
 
-    private val tabRects = ArrayList<RectF>(7).apply {
-        var x = 10f
-        for (i in 0 until 7) {
-            val w = if (i == 0) 58f else 44f
-            add(RectF(x, 12f, x + w, 48f))
-            x += w + 5f
-        }
-    }
-    private val gameBadgeRect = RectF(476f, 12f, 584f, 48f)
-    private val closeRect = RectF(592f, 12f, 630f, 48f)
-    private val headerRect = RectF(10f, 56f, 630f, 126f)
-    private val shinyBadgeRect = RectF(552f, 64f, 618f, 84f)
-    private val statsCardRect = RectF(10f, 134f, 316f, 414f)
-    private val typeDefenseCardRect = RectF(324f, 134f, 630f, 414f)
+    private fun HudRect.toRectF() = RectF(left, top, right, bottom)
 
-    private val autoWildRect = RectF(10f, 424f, 211f, 470f)
-    private val brightnessRect = RectF(219f, 424f, 421f, 470f)
-    private val sleepRect = RectF(429f, 424f, 630f, 470f)
+    private val tabRects = HudLayout.tabRects.map { it.toRectF() }
+    private val gameBadgeRect = HudLayout.gameBadgeRect.toRectF()
+    private val closeRect = HudLayout.closeRect.toRectF()
+    private val headerRect = HudLayout.headerRect.toRectF()
+    private val shinyBadgeRect = HudLayout.shinyBadgeRect.toRectF()
+    private val statsCardRect = HudLayout.statsCardRect.toRectF()
+    private val typeDefenseCardRect = HudLayout.typeDefenseCardRect.toRectF()
+    private val typeDefenseBodyRect = HudLayout.typeDefenseBodyRect.toRectF()
+
+    private val autoWildRect = HudLayout.autoWildRect.toRectF()
+    private val brightnessRect = HudLayout.brightnessRect.toRectF()
+    private val sleepRect = HudLayout.sleepRect.toRectF()
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -134,8 +115,7 @@ object HudCanvasRenderer {
         canvas.drawColor(COLOR_BG)
 
         // 1. Top tabs
-        val tabLabels = arrayOf("WILD", "P1", "P2", "P3", "P4", "P5", "P6")
-        for (i in tabLabels.indices) {
+        for (i in TAB_LABELS.indices) {
             val rect = tabRects[i]
             val selected = (i == state.selectedTab)
             val mon = if (i == 0) state.enemy else state.party.getOrNull(i - 1)
@@ -147,10 +127,10 @@ object HudCanvasRenderer {
             if (i == 0) {
                 when {
                     selected && mon?.isShiny == true -> {
-                        bg = COLOR_GOLD; border = COLOR_GOLD; fg = Color.parseColor("#111111")
+                        bg = COLOR_GOLD; border = COLOR_GOLD; fg = COLOR_DARK_TEXT
                     }
                     selected -> {
-                        bg = COLOR_AMBER; border = COLOR_AMBER; fg = Color.parseColor("#111111")
+                        bg = COLOR_AMBER; border = COLOR_AMBER; fg = COLOR_DARK_TEXT
                     }
                     mon?.isShiny == true -> {
                         bg = COLOR_CARD; border = COLOR_GOLD; fg = COLOR_GOLD
@@ -172,10 +152,10 @@ object HudCanvasRenderer {
 
             val alpha = if (available || selected) 255 else 90
             drawPill(canvas, rect, 8f, bg, border, alpha)
-            drawCenteredText(canvas, tabLabels[i], rect, fg, 12f, sansBoldTypeface, alpha)
+            drawCenteredText(canvas, TAB_LABELS[i], rect, fg, 12f, sansBoldTypeface, alpha)
         }
 
-        val gameColor = resolveGameColor(state.gameShortName)
+        val gameColor = resolveGameColor(state.gameVersion, state.gameShortName)
         drawPill(canvas, gameBadgeRect, 8f, COLOR_CARD, gameColor, 255)
         drawCenteredText(canvas, state.gameShortName, gameBadgeRect, gameColor, 12f, sansBoldTypeface, 255)
 
@@ -211,7 +191,7 @@ object HudCanvasRenderer {
         } else {
             val rightEdge = if (shiny) {
                 drawPill(canvas, shinyBadgeRect, 6f, COLOR_GOLD, COLOR_GOLD, 255)
-                drawCenteredText(canvas, "★ SHINY", shinyBadgeRect, Color.parseColor("#111111"), 11f, sansBoldTypeface, 255)
+                drawCenteredText(canvas, "★ SHINY", shinyBadgeRect, COLOR_DARK_TEXT, 11f, sansBoldTypeface, 255)
                 shinyBadgeRect.left - 10f
             } else {
                 616f
@@ -248,9 +228,16 @@ object HudCanvasRenderer {
                 activeMon.tid,
                 activeMon.sid
             )
-            drawText(canvas, meta, 24f, 111f, COLOR_TEXT_MUTED, 11f, monoTypeface, Paint.Align.LEFT)
             val evYield = "EV Yield: ${SpeciesTable.getEvYield(activeMon.speciesId)}"
-            drawText(canvas, evYield, 616f, 111f, COLOR_TEXT_MUTED, 11f, monoTypeface, Paint.Align.RIGHT)
+            var metaSize = 11f
+            textPaint.typeface = monoTypeface
+            textPaint.textSize = metaSize
+            while (metaSize > 9f && textPaint.measureText(meta) + textPaint.measureText(evYield) + 10f > 592f) {
+                metaSize -= 0.5f
+                textPaint.textSize = metaSize
+            }
+            drawText(canvas, meta, 24f, 111f, COLOR_TEXT_MUTED, metaSize, monoTypeface, Paint.Align.LEFT)
+            drawText(canvas, evYield, 616f, 111f, COLOR_TEXT_MUTED, metaSize, monoTypeface, Paint.Align.RIGHT)
         }
 
         // 3. Stats Table Card (Left) + Type Defenses Card (Right)
@@ -284,29 +271,7 @@ object HudCanvasRenderer {
         drawCenteredText(canvas, "Turn Off Screen", sleepRect, COLOR_TEXT_SECONDARY, 12f, sansBoldTypeface, 255)
     }
 
-    fun hitTest(x: Float, y: Float, state: OverlayUiState): HudAction? {
-        if (state.brightnessMode == BrightnessMode.SLEEP) {
-            return HudAction.Wake
-        }
-
-        val slop = 4f
-        for (i in tabRects.indices) {
-            val r = tabRects[i]
-            if (x >= r.left - slop && x <= r.right + slop && y >= r.top - slop && y <= r.bottom + slop) {
-                val mon = if (i == 0) state.enemy else state.party.getOrNull(i - 1)
-                if (mon != null || i == state.selectedTab) {
-                    return HudAction.SelectTab(i)
-                }
-                return null
-            }
-        }
-
-        if (containsWithSlop(closeRect, x, y, slop)) return HudAction.Close
-        if (containsWithSlop(autoWildRect, x, y, slop)) return HudAction.ToggleAutoWild
-        if (containsWithSlop(brightnessRect, x, y, slop)) return HudAction.CycleBrightness
-        if (containsWithSlop(sleepRect, x, y, slop)) return HudAction.Sleep
-        return null
-    }
+    fun hitTest(x: Float, y: Float, state: OverlayUiState): HudAction? = HudLayout.hitTest(x, y, state)
 
     private fun drawStatsCard(canvas: Canvas, activeMon: DecodedPokemon?) {
         drawPill(canvas, statsCardRect, 10f, COLOR_CARD, COLOR_BORDER, 255)
@@ -325,7 +290,6 @@ object HudCanvasRenderer {
         fillPaint.color = COLOR_BORDER
         canvas.drawRect(20f, 168f, 306f, 169.5f, fillPaint)
 
-        val statLabels = arrayOf("HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed")
         val rowHeight = 33f
         val rowStartY = 172f
         val statVals = activeMon?.stats?.asList()
@@ -340,7 +304,7 @@ object HudCanvasRenderer {
             canvas.drawRect(18f, top, 308f, bottom, fillPaint)
 
             val baseline = top + 22f
-            drawText(canvas, statLabels[i], colXStat, baseline, COLOR_TEXT_PRIMARY, 13f, sansTypeface, Paint.Align.LEFT)
+            drawText(canvas, STAT_LABELS[i], colXStat, baseline, COLOR_TEXT_PRIMARY, 13f, sansTypeface, Paint.Align.LEFT)
 
             if (activeMon == null) {
                 drawText(canvas, "-", colXVal, baseline, COLOR_TEXT_PRIMARY, 14f, monoBoldTypeface, Paint.Align.RIGHT)
@@ -405,7 +369,7 @@ object HudCanvasRenderer {
             drawCenteredText(
                 canvas,
                 "-",
-                RectF(334f, 172f, 620f, 370f),
+                typeDefenseBodyRect,
                 COLOR_TEXT_MUTED,
                 15f,
                 monoBoldTypeface,
@@ -420,7 +384,7 @@ object HudCanvasRenderer {
             drawCenteredText(
                 canvas,
                 "Egg \u2014 no type defenses",
-                RectF(334f, 172f, 620f, 370f),
+                typeDefenseBodyRect,
                 COLOR_TEXT_MUTED,
                 12f,
                 sansTypeface,
@@ -438,8 +402,8 @@ object HudCanvasRenderer {
             return
         }
 
-        val bodyTop = 172f
-        val bodyBottom = 370f
+        val bodyTop = typeDefenseBodyRect.top
+        val bodyBottom = typeDefenseBodyRect.bottom
         val multRightX = 364f
         val typesStartX = 376f
         val colStep = 35f
@@ -579,7 +543,7 @@ object HudCanvasRenderer {
             return textPaint.measureText(neutralText)
         }
 
-        val labels = arrayOf("HP", "Atk", "Def", "SpA", "SpD", "Spe")
+        val labels = Gen3Decoder.STAT_SHORT_LABELS
         val prefix = "${nature.name} ("
         val posStr = "+${labels[nature.increasedStatIndex]}"
         val sep = " / "
@@ -665,19 +629,22 @@ object HudCanvasRenderer {
         }
     }
 
-    private fun resolveGameColor(gameShortName: String): Int {
-        return when {
-            gameShortName.startsWith("Emerald", ignoreCase = true) -> COLOR_GAME_EMERALD
-            gameShortName.startsWith("Ruby", ignoreCase = true) -> COLOR_GAME_RUBY
-            gameShortName.startsWith("Sapphire", ignoreCase = true) -> COLOR_GAME_SAPPHIRE
-            gameShortName.startsWith("FireRed", ignoreCase = true) -> COLOR_GAME_FIRERED
-            gameShortName.startsWith("LeafGreen", ignoreCase = true) -> COLOR_GAME_LEAFGREEN
-            else -> COLOR_ACCENT
+    private fun resolveGameColor(version: Gen3Version, gameShortName: String): Int {
+        return when (version) {
+            Gen3Version.EMERALD -> COLOR_GAME_EMERALD
+            Gen3Version.RUBY -> COLOR_GAME_RUBY
+            Gen3Version.SAPPHIRE -> COLOR_GAME_SAPPHIRE
+            Gen3Version.FIRERED -> COLOR_GAME_FIRERED
+            Gen3Version.LEAFGREEN -> COLOR_GAME_LEAFGREEN
+            Gen3Version.UNKNOWN -> when {
+                gameShortName.startsWith("Emerald", ignoreCase = true) -> COLOR_GAME_EMERALD
+                gameShortName.startsWith("Ruby", ignoreCase = true) -> COLOR_GAME_RUBY
+                gameShortName.startsWith("Sapphire", ignoreCase = true) -> COLOR_GAME_SAPPHIRE
+                gameShortName.startsWith("FireRed", ignoreCase = true) -> COLOR_GAME_FIRERED
+                gameShortName.startsWith("LeafGreen", ignoreCase = true) -> COLOR_GAME_LEAFGREEN
+                else -> COLOR_ACCENT
+            }
         }
-    }
-
-    private fun containsWithSlop(rect: RectF, x: Float, y: Float, slop: Float): Boolean {
-        return x >= rect.left - slop && x <= rect.right + slop && y >= rect.top - slop && y <= rect.bottom + slop
     }
 
     private fun drawPill(canvas: Canvas, rect: RectF, radius: Float, fill: Int, stroke: Int, alpha: Int) {

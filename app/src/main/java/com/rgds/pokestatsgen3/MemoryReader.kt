@@ -7,6 +7,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.util.concurrent.TimeUnit
 
 data class ProbeResult(
     val status: String,
@@ -34,7 +35,41 @@ data class MemorySnapshot(
     val partyBytes: ByteArray,
     val enemyBytes: ByteArray
 ) {
-    val isOk: Boolean get() = status == "OK" && partyBytes.size == Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE
+    val isOk: Boolean
+        get() = status == "OK" &&
+            partyBytes.size == Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE &&
+            enemyBytes.size == Gen3Decoder.MON_SIZE
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MemorySnapshot) return false
+        return status == other.status &&
+            pid == other.pid &&
+            gpspBase == other.gpspBase &&
+            gpspSize == other.gpspSize &&
+            romPath == other.romPath &&
+            gameCode == other.gameCode &&
+            partyCount == other.partyCount &&
+            seed0 == other.seed0 &&
+            seed == other.seed &&
+            partyBytes.contentEquals(other.partyBytes) &&
+            enemyBytes.contentEquals(other.enemyBytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = status.hashCode()
+        result = 31 * result + pid
+        result = 31 * result + gpspBase.hashCode()
+        result = 31 * result + gpspSize.hashCode()
+        result = 31 * result + romPath.hashCode()
+        result = 31 * result + gameCode.hashCode()
+        result = 31 * result + partyCount
+        result = 31 * result + seed0
+        result = 31 * result + seed.hashCode()
+        result = 31 * result + partyBytes.contentHashCode()
+        result = 31 * result + enemyBytes.contentHashCode()
+        return result
+    }
 }
 
 class MemoryReader(
@@ -74,6 +109,7 @@ class MemoryReader(
 
     @Synchronized
     override fun close() {
+        val proc = process
         runCatching {
             stdinWriter?.apply {
                 write("QUIT\n")
@@ -82,7 +118,14 @@ class MemoryReader(
             }
         }
         runCatching { stdoutReader?.close() }
-        runCatching { process?.destroy() }
+        if (proc != null) {
+            runCatching {
+                proc.destroy()
+                if (!proc.waitFor(200, TimeUnit.MILLISECONDS)) {
+                    proc.destroyForcibly()
+                }
+            }
+        }
         stdinWriter = null
         stdoutReader = null
         process = null
@@ -96,7 +139,7 @@ class MemoryReader(
         return try {
             val pb = if (useSu) ProcessBuilder("su", "-c", "$binaryPath --daemon") else ProcessBuilder(binaryPath, "--daemon")
             val proc = pb
-                .redirectErrorStream(false)
+                .redirectError(ProcessBuilder.Redirect.to(File("/dev/null")))
                 .start()
             process = proc
             stdinWriter = BufferedWriter(OutputStreamWriter(proc.outputStream, Charsets.UTF_8))
@@ -188,16 +231,42 @@ class MemoryReader(
         }
 
         private fun findValueStart(json: String, key: String): Int {
-            val token = "\"$key\":"
-            var idx = json.indexOf(token)
-            while (idx >= 0) {
-                val beforeOk = idx == 0 || json[idx - 1] == '{' || json[idx - 1] == ',' || json[idx - 1].isWhitespace()
-                if (beforeOk) {
-                    var pos = idx + token.length
-                    while (pos < json.length && json[pos].isWhitespace()) pos++
-                    return pos
+            var i = 0
+            val n = json.length
+            while (i < n) {
+                if (json[i] != '"') {
+                    i++
+                    continue
                 }
-                idx = json.indexOf(token, idx + token.length)
+                val strStart = i + 1
+                var j = strStart
+                var hasEscape = false
+                while (j < n) {
+                    val c = json[j]
+                    if (c == '\\') {
+                        hasEscape = true
+                        j += 2
+                    } else if (c == '"') {
+                        break
+                    } else {
+                        j++
+                    }
+                }
+                if (j >= n) return -1
+
+                var afterQuote = j + 1
+                while (afterQuote < n && json[afterQuote].isWhitespace()) afterQuote++
+                if (afterQuote < n && json[afterQuote] == ':') {
+                    val matches = !hasEscape &&
+                        (j - strStart) == key.length &&
+                        json.regionMatches(strStart, key, 0, key.length)
+                    if (matches) {
+                        var pos = afterQuote + 1
+                        while (pos < n && json[pos].isWhitespace()) pos++
+                        return pos
+                    }
+                }
+                i = j + 1
             }
             return -1
         }

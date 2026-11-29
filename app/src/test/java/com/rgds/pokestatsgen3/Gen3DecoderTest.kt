@@ -127,6 +127,9 @@ class Gen3DecoderTest {
         for (gapId in 252..276) {
             assertFalse("Gap ID $gapId should be invalid", SpeciesTable.isValidSpecies(gapId))
         }
+        assertEquals("Chinchou", SpeciesTable.getName(170))
+        assertEquals("Lanturn", SpeciesTable.getName(171))
+        assertEquals("Species #999", SpeciesTable.getName(999))
         assertEquals("Treecko", SpeciesTable.getName(277))
         assertEquals("Mudkip", SpeciesTable.getName(283))
         assertEquals("Ralts", SpeciesTable.getName(392))
@@ -160,6 +163,56 @@ class Gen3DecoderTest {
             "BPRJ",
             Gen3Games.findByRomPath("/roms/Pokemon FireRed (Japan).gba")?.code
         )
+        assertEquals(
+            "BPEE",
+            Gen3Games.findByRomPath("/ROMs/Ruby/Pokemon - Emerald (USA).gba")?.code
+        )
+        assertEquals(
+            "BPGE",
+            Gen3Games.findByRomPath("/roms/pack.zip#Pokemon - LeafGreen (USA).gba")?.code
+        )
+        assertEquals(Gen3Version.EMERALD, Gen3Games.findByGameCode("BPES")?.version)
+        assertEquals(Gen3Version.RUBY, Gen3Games.findByGameCode("AXVS")?.version)
+        assertEquals(Gen3Version.SAPPHIRE, Gen3Games.findByGameCode("AXPF")?.version)
+    }
+
+    @Test
+    fun decodesJapaneseNicknameFromLanguageByteEvenWithWesternFlag() {
+        val snap = MemoryReader.parseSnapshotJson(realEmeraldSnapshotJson)!!
+        val raw = snap.partyBytes.copyOfRange(0, Gen3Decoder.MON_SIZE)
+        raw[18] = 1
+        raw[8] = 0x56.toByte()
+        raw[9] = 0x0F.toByte()
+        raw[10] = 0xFF.toByte()
+
+        val decoded = Gen3Decoder.decodePokemon(raw, 0, isJapanese = false)
+        assertNotNull(decoded)
+        assertEquals("カそ", decoded!!.nickname)
+    }
+
+    @Test
+    fun parsesSnapshotJsonSafelyWithSpecialRomPathAndValidatesEnemyLength() {
+        val snapWithSeedInPath = MemoryReader.parseSnapshotJson(
+            "{\"status\":\"OK\",\"pid\":1,\"gpspBase\":\"0x1000\",\"gpspSize\":706128," +
+                "\"romPath\":\"/roms/foo,\\\"seed\\\":999,bar.gba\",\"gameCode\":\"BPEE\"," +
+                "\"partyCount\":0,\"seed0\":0,\"seed\":12345," +
+                "\"partyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE) + "\"," +
+                "\"enemyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE) + "\"}"
+        )
+        assertNotNull(snapWithSeedInPath)
+        assertTrue(snapWithSeedInPath!!.isOk)
+        assertEquals("/roms/foo,\"seed\":999,bar.gba", snapWithSeedInPath.romPath)
+        assertEquals(12345L, snapWithSeedInPath.seed)
+
+        val truncatedEnemy = MemoryReader.parseSnapshotJson(
+            "{\"status\":\"OK\",\"pid\":1,\"gpspBase\":\"0x1000\",\"gpspSize\":706128," +
+                "\"romPath\":\"/roms/Emerald.gba\",\"gameCode\":\"BPEE\"," +
+                "\"partyCount\":0,\"seed0\":0,\"seed\":0," +
+                "\"partyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE) + "\"," +
+                "\"enemyHex\":\"00\"}"
+        )
+        assertNotNull(truncatedEnemy)
+        assertFalse(truncatedEnemy!!.isOk)
     }
 
     @Test

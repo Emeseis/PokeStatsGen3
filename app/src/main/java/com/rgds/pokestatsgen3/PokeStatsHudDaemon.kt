@@ -6,9 +6,7 @@ import android.os.Looper
 import android.os.Process
 import android.view.Surface
 import android.view.SurfaceControl
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
 import java.lang.reflect.Method
 import kotlin.system.exitProcess
 
@@ -18,6 +16,8 @@ object PokeStatsHudDaemon {
     private const val ACTIVE_POLL_MS = 150L
     private const val IDLE_POLL_MS = 1500L
     private const val DISMISSED_POLL_MS = 250L
+    private const val DISMISSED_PROBE_INTERVAL_TICKS = 6
+    private const val ACTIVE_PROBE_INTERVAL_TICKS = 10
     private const val TOUCH_DEVICE_NAME = "gt9xx-0"
     const val REOPEN_SIGNAL_PATH = "/data/local/tmp/pokestatsgen3_show"
     const val DISMISSED_FLAG_PATH = "/data/local/tmp/pokestatsgen3_dismissed"
@@ -25,18 +25,18 @@ object PokeStatsHudDaemon {
     private val lock = Any()
     private lateinit var binaryPath: String
     private lateinit var memoryReader: MemoryReader
+    private lateinit var touchGrabber: TouchGrabber
     private val backlightController = BacklightController()
 
     private var surfaceControl: SurfaceControl? = null
     private var hudSurface: Surface? = null
     private var hudVisible = false
 
-    private var touchProcess: java.lang.Process? = null
-    private var touchThread: Thread? = null
-
     private var sessionActive = false
+    @Volatile
     private var dismissedByUser = false
     private var dismissedProbeTicks = 0
+    private var activePollTicks = 0
     private var gameIdentifiedByRom = false
     private var detectedGame: Gen3GameConfig? = null
     private var lastRomPath = ""
@@ -74,7 +74,6 @@ object PokeStatsHudDaemon {
     }
 
     @JvmStatic
-    @Suppress("DEPRECATION")
     fun main(args: Array<String>) {
         if (args.isEmpty()) {
             System.err.println("Usage: PokeStatsHudDaemon <pokestats_reader_path>")
@@ -86,6 +85,12 @@ object PokeStatsHudDaemon {
         }
         binaryPath = args[0]
         memoryReader = MemoryReader(binaryPath, useSu = false)
+        touchGrabber = TouchGrabber(
+            binaryPath = binaryPath,
+            deviceName = TOUCH_DEVICE_NAME,
+            onTap = ::handleTap,
+            isDaemonRunning = { running }
+        )
 
         clearDismissedFlag()
         runCatching { File(REOPEN_SIGNAL_PATH).delete() }
@@ -126,68 +131,95 @@ object PokeStatsHudDaemon {
         if (consumeReopenSignal()) {
             synchronized(lock) {
                 clearDismissedState()
+                activePollTicks = 0
             }
             println("HUD reopen requested")
         }
 
         if (isSystemPaused()) {
+            activePollTicks = 0
             onSystemPaused()
             return false
         }
 
         if (dismissedByUser) {
             dismissedProbeTicks++
-            if (dismissedProbeTicks < 6) {
+            if (dismissedProbeTicks < DISMISSED_PROBE_INTERVAL_TICKS) {
                 return false
             }
             dismissedProbeTicks = 0
         }
 
-        val probe = memoryReader.probe()
-        if (probe == null || !probe.isReady) {
-            detectedGame = null
-            gameIdentifiedByRom = false
-            lastRomPath = ""
-            lastGameCode = ""
-            onGameEnded(clearDismissed = true)
-            return false
-        }
+        val cachedGame = detectedGame
+        var game: Gen3GameConfig? = null
+        var snapshot: MemorySnapshot? = null
 
-        if (probe.romPath != lastRomPath || probe.gameCode != lastGameCode) {
-            detectedGame = null
-            gameIdentifiedByRom = false
-            synchronized(lock) {
-                sessionState.resetForNewGame()
-                clearDismissedState()
+        if (cachedGame != null && sessionActive && !dismissedByUser && activePollTicks < ACTIVE_PROBE_INTERVAL_TICKS) {
+            val fastSnap = memoryReader.readSnapshot(cachedGame)
+            if (fastSnap != null && fastSnap.isOk) {
+                activePollTicks++
+                if (fastSnap.romPath != lastRomPath || fastSnap.gameCode != lastGameCode) {
+                    activePollTicks = 0
+                    handleRomChanged(fastSnap.romPath, fastSnap.gameCode)
+                } else {
+                    game = cachedGame
+                    snapshot = fastSnap
+                }
+            } else {
+                activePollTicks = 0
+                if (fastSnap?.status == "NO_PROCESS" || fastSnap?.status == "NO_CORE") {
+                    resetGameDetection()
+                    onGameEnded(clearDismissed = true)
+                    return false
+                }
             }
-            lastRomPath = probe.romPath
-            lastGameCode = probe.gameCode
         }
 
-        if (dismissedByUser) {
-            return false
+        if (snapshot == null) {
+            activePollTicks = 0
+            val probe = memoryReader.probe()
+            if (probe == null || !probe.isReady) {
+                resetGameDetection()
+                onGameEnded(clearDismissed = true)
+                return false
+            }
+
+            if (probe.romPath != lastRomPath || probe.gameCode != lastGameCode) {
+                handleRomChanged(probe.romPath, probe.gameCode)
+            }
+
+            if (dismissedByUser) {
+                return false
+            }
+
+            val resolved = resolveGameConfig(probe)
+            if (resolved == null) {
+                onGameEnded()
+                return false
+            }
+
+            val probedSnap = memoryReader.readSnapshot(resolved)
+            if (probedSnap == null || !probedSnap.isOk) {
+                onGameEnded()
+                return false
+            }
+            game = resolved
+            snapshot = probedSnap
         }
 
-        val game = resolveGameConfig(probe)
-        if (game == null) {
-            onGameEnded()
-            return false
-        }
-
-        val snapshot = memoryReader.readSnapshot(game)
-        if (snapshot == null || !snapshot.isOk) {
-            onGameEnded()
-            return false
-        }
-
-        val decodedParty = if (snapshot.partyCount in 1..Gen3Decoder.PARTY_SIZE) {
-            Gen3Decoder.decodeParty(snapshot.partyBytes, snapshot.partyCount, game.isJapanese)
+        val activeGame = game ?: return false
+        val activeSnapshot = snapshot
+        val decodedParty = if (activeSnapshot.partyCount in 1..Gen3Decoder.PARTY_SIZE) {
+            Gen3Decoder.decodeParty(activeSnapshot.partyBytes, activeSnapshot.partyCount, activeGame.isJapanese)
         } else {
             List(Gen3Decoder.PARTY_SIZE) { null }
         }
-        val decodedEnemy = Gen3Decoder.decodePokemon(snapshot.enemyBytes, 0, game.isJapanese)
+        val decodedEnemy = Gen3Decoder.decodePokemon(activeSnapshot.enemyBytes, 0, activeGame.isJapanese)
 
         synchronized(lock) {
+            if (dismissedByUser || !running) {
+                return false
+            }
             val stateSnapshot = sessionState.update(decodedParty, decodedEnemy)
             val hasParty = stateSnapshot.party.any { it != null }
             if (!hasParty && !gameIdentifiedByRom) {
@@ -197,19 +229,39 @@ object PokeStatsHudDaemon {
 
             sessionActive = true
             val uiState = OverlayUiState(
-                gameShortName = game.shortName,
+                gameShortName = activeGame.shortName,
                 selectedTab = stateSnapshot.selectedTab,
                 party = stateSnapshot.party,
                 enemy = stateSnapshot.enemy,
                 autoWildEnabled = stateSnapshot.autoWildEnabled,
                 brightnessMode = brightnessMode,
-                activeBrightnessMode = activeBrightnessMode
+                activeBrightnessMode = activeBrightnessMode,
+                gameVersion = activeGame.version
             )
             lastState = uiState
             showAndRenderHud(uiState)
             backlightController.sync(brightnessMode, overlayVisible = true)
         }
         return true
+    }
+
+    private fun resetGameDetection() {
+        detectedGame = null
+        gameIdentifiedByRom = false
+        lastRomPath = ""
+        lastGameCode = ""
+        activePollTicks = 0
+    }
+
+    private fun handleRomChanged(romPath: String, gameCode: String) {
+        detectedGame = null
+        gameIdentifiedByRom = false
+        synchronized(lock) {
+            sessionState.resetForNewGame()
+            clearDismissedState()
+        }
+        lastRomPath = romPath
+        lastGameCode = gameCode
     }
 
     private fun isSystemPaused(): Boolean {
@@ -279,6 +331,7 @@ object PokeStatsHudDaemon {
         val shouldRestore = sessionActive && brightnessMode != BrightnessMode.SYNC
         sessionActive = false
         lastState = null
+        activePollTicks = 0
         sessionState.resetForNewGame()
         brightnessMode = activeBrightnessMode
         if (hudVisible || shouldRestore) {
@@ -343,27 +396,31 @@ object PokeStatsHudDaemon {
         }
 
         if (!hudVisible) {
-            val tx = SurfaceControl.Transaction()
-            tx.setLayer(sc, HUD_LAYER_Z)
-            tx.setPosition(sc, 0f, 0f)
-            tx.setAlpha(sc, 1.0f)
-            runCatching { setLayerStackMethod?.invoke(tx, sc, BOTTOM_LAYER_STACK) }
-            tx.setVisibility(sc, true)
-            tx.apply()
+            SurfaceControl.Transaction().use { tx ->
+                tx.setLayer(sc, HUD_LAYER_Z)
+                tx.setPosition(sc, 0f, 0f)
+                tx.setAlpha(sc, 1.0f)
+                runCatching { setLayerStackMethod?.invoke(tx, sc, BOTTOM_LAYER_STACK) }
+                tx.setVisibility(sc, true)
+                tx.apply()
+            }
             hudVisible = true
-            startTouchGrab()
+            touchGrabber.start()
             println("HUD shown on layerStack=$BOTTOM_LAYER_STACK (z=$HUD_LAYER_Z)")
+        } else {
+            touchGrabber.ensureRunning()
         }
     }
 
     private fun hideHud(restoreBacklight: Boolean) {
-        stopTouchGrab()
+        touchGrabber.stop()
         val sc = surfaceControl
         if (hudVisible && sc != null) {
             runCatching {
-                val tx = SurfaceControl.Transaction()
-                tx.setVisibility(sc, false)
-                tx.apply()
+                SurfaceControl.Transaction().use { tx ->
+                    tx.setVisibility(sc, false)
+                    tx.apply()
+                }
             }
             println("HUD hidden")
         }
@@ -371,56 +428,6 @@ object PokeStatsHudDaemon {
         lastDrawnState = null
         if (restoreBacklight) {
             backlightController.restoreToTop()
-        }
-    }
-
-    private fun startTouchGrab() {
-        if (touchProcess?.isAlive == true) return
-        stopTouchGrab()
-
-        try {
-            val proc = ProcessBuilder(binaryPath, "--touch", TOUCH_DEVICE_NAME)
-                .redirectErrorStream(true)
-                .start()
-            touchProcess = proc
-            touchThread = Thread {
-                try {
-                    BufferedReader(InputStreamReader(proc.inputStream, Charsets.UTF_8)).use { reader ->
-                        while (running) {
-                            val line = reader.readLine() ?: break
-                            if (!line.startsWith("TAP ")) {
-                                println("touch: $line")
-                                continue
-                            }
-                            val parts = line.split(' ')
-                            if (parts.size >= 3) {
-                                val x = parts[1].toFloatOrNull() ?: continue
-                                val y = parts[2].toFloatOrNull() ?: continue
-                                handleTap(x, y)
-                            }
-                        }
-                    }
-                } catch (_: Throwable) {
-                }
-            }.apply {
-                isDaemon = true
-                name = "PokeStatsTouch"
-                start()
-            }
-        } catch (t: Throwable) {
-            t.printStackTrace()
-        }
-    }
-
-    private fun stopTouchGrab() {
-        val proc = touchProcess
-        touchProcess = null
-        touchThread = null
-        if (proc != null) {
-            runCatching { proc.destroy() }
-            runCatching {
-                if (proc.isAlive) proc.destroyForcibly()
-            }
         }
     }
 
@@ -452,6 +459,7 @@ object PokeStatsHudDaemon {
                 HudAction.Close -> {
                     dismissedByUser = true
                     dismissedProbeTicks = 0
+                    activePollTicks = 0
                     writeDismissedFlag()
                     sessionActive = false
                     lastState = null
