@@ -1,0 +1,731 @@
+# Gen 3 encounter table for emerald
+M	0	0	Petalburg City
+W	183:20-30,183:10-20,183:30-35,183:5-10,183:5-10
+F	129:5-10,118:5-10,129:10-30,118:10-30,326:10-30,326:25-30,326:30-35,326:20-25,326:35-40,326:40-45
+M	0	1	Slateport City
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	2	Mauville City
+M	0	3	Rustboro City
+M	0	4	Fortree City
+M	0	5	Lilycove City
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,120:25-30,313:35-40,313:40-45
+M	0	6	Mossdeep City
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	7	Sootopolis City
+W	129:5-35,129:10-30,129:15-25,129:25-30,129:25-30
+F	129:5-10,72:5-10,129:10-30,129:10-30,129:10-30,129:30-35,129:30-35,130:35-40,130:35-45,130:5-45
+M	0	8	Ever Grande City
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,325:10-30,313:10-30,325:30-35,313:30-35,222:30-35,313:35-40,313:40-45
+M	0	9	Littleroot Town
+M	0	10	Oldale Town
+M	0	11	Dewford Town
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	12	Lavaridge Town
+M	0	13	Fallarbor Town
+M	0	14	Verdanturf Town
+M	0	15	Pacifidlog Town
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	16	Route 101
+L	290:2-2,286:2-2,290:2-2,290:3-3,286:3-3,286:3-3,290:3-3,286:3-3,288:2-2,288:2-2,288:3-3,288:3-3
+M	0	17	Route 102
+L	286:3-3,290:3-3,286:4-4,290:4-4,295:3-3,295:4-4,288:3-3,288:3-3,288:4-4,392:4-4,288:4-4,298:3-3
+W	183:20-30,183:10-20,183:30-35,183:5-10,118:20-30
+F	129:5-10,118:5-10,129:10-30,118:10-30,326:10-30,326:25-30,326:30-35,326:20-25,326:35-40,326:40-45
+M	0	18	Route 103
+L	286:2-2,286:3-3,286:3-3,286:4-4,309:2-2,288:3-3,288:3-3,288:4-4,309:3-3,309:3-3,309:2-2,309:4-4
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	19	Route 104
+L	286:4-4,290:4-4,286:5-5,183:5-5,183:4-4,286:5-5,304:4-4,304:5-5,309:4-4,309:4-4,309:3-3,309:5-5
+W	309:10-30,309:15-25,309:15-25,310:25-30,310:25-30
+F	129:5-10,129:5-10,129:10-30,129:10-30,129:10-30,129:25-30,129:30-35,129:20-25,129:35-40,129:40-45
+M	0	20	Route 105
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	21	Route 106
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	22	Route 107
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	23	Route 108
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	24	Route 109
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	25	Route 110
+L	286:12-12,337:12-12,367:12-12,337:13-13,354:13-13,43:13-13,354:13-13,367:13-13,309:12-12,309:12-12,353:12-12,353:13-13
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	26	Route 111
+L	27:20-20,332:20-20,27:21-21,332:21-21,318:19-19,318:21-21,27:19-19,332:19-19,318:20-20,344:20-20,344:22-22,344:22-22
+W	183:20-30,183:10-20,183:30-35,183:5-10,118:20-30
+R	74:10-15,74:5-10,74:15-20,74:15-20,74:15-20
+F	129:5-10,118:5-10,129:10-30,118:10-30,323:10-30,323:25-30,323:30-35,323:20-25,323:35-40,323:40-45
+M	0	27	Route 112
+L	339:15-15,339:15-15,183:15-15,339:14-14,339:14-14,183:14-14,339:16-16,183:16-16,339:16-16,339:16-16,339:16-16,339:16-16
+M	0	28	Route 113
+L	308:15-15,308:15-15,218:15-15,308:14-14,308:14-14,218:14-14,308:16-16,218:16-16,308:16-16,227:16-16,308:16-16,227:16-16
+M	0	29	Route 114
+L	358:16-16,295:16-16,358:17-17,358:15-15,295:15-15,296:16-16,296:16-16,296:18-18,379:17-17,379:15-15,379:17-17,299:15-15
+W	183:20-30,183:10-20,183:30-35,183:5-10,118:20-30
+R	74:10-15,74:5-10,74:15-20,74:15-20,74:15-20
+F	129:5-10,118:5-10,129:10-30,118:10-30,323:10-30,323:25-30,323:30-35,323:20-25,323:35-40,323:40-45
+M	0	30	Route 115
+L	358:23-23,304:23-23,358:25-25,304:24-24,304:25-25,305:25-25,39:24-24,39:25-25,309:24-24,309:24-24,309:26-26,309:25-25
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	31	Route 116
+L	286:6-6,370:6-6,301:6-6,63:7-7,301:7-7,304:6-6,304:7-7,304:8-8,286:7-7,286:8-8,315:7-7,315:8-8
+M	0	32	Route 117
+L	286:13-13,43:13-13,286:14-14,43:14-14,183:13-13,43:13-13,387:13-13,387:13-13,387:14-14,387:14-14,386:13-13,298:13-13
+W	183:20-30,183:10-20,183:30-35,183:5-10,118:20-30
+F	129:5-10,118:5-10,129:10-30,118:10-30,326:10-30,326:25-30,326:30-35,326:20-25,326:35-40,326:40-45
+M	0	33	Route 118
+L	288:24-24,337:24-24,288:26-26,337:26-26,289:26-26,338:26-26,309:25-25,309:25-25,309:26-26,309:26-26,309:27-27,317:25-25
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,330:10-30,331:30-35,330:30-35,330:20-25,330:35-40,330:40-45
+M	0	34	Route 119
+N	Feebas: 6 random water tiles (Old/Good/Super Rod)
+L	288:25-25,289:25-25,288:27-27,43:25-25,289:27-27,43:26-26,43:27-27,43:24-24,369:25-25,369:26-26,369:27-27,317:25-25
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,330:10-30,330:25-30,330:30-35,330:20-25,330:35-40,330:40-45
+M	0	35	Route 120
+L	286:25-25,287:25-25,287:27-27,43:25-25,183:25-25,43:26-26,43:27-27,183:27-27,376:25-25,376:27-27,317:25-25,298:25-25
+W	183:20-30,183:10-20,183:30-35,183:5-10,118:20-30
+F	129:5-10,118:5-10,129:10-30,118:10-30,323:10-30,323:25-30,323:30-35,323:20-25,323:35-40,323:40-45
+M	0	36	Route 121
+L	286:26-26,377:26-26,287:26-26,377:28-28,287:28-28,43:26-26,43:28-28,44:28-28,309:26-26,309:27-27,309:28-28,317:25-25
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	37	Route 122
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	38	Route 123
+L	286:26-26,377:26-26,287:26-26,377:28-28,287:28-28,43:26-26,43:28-28,44:28-28,309:26-26,309:27-27,309:28-28,317:25-25
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	0	39	Route 124
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	40	Route 125
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	41	Route 126
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	42	Route 127
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	43	Route 128
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,325:10-30,313:10-30,325:30-35,313:30-35,222:30-35,313:35-40,313:40-45
+M	0	44	Route 129
+W	72:5-35,309:10-30,309:15-25,310:25-30,314:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	45	Route 130
+L	360:30-30,360:35-35,360:25-25,360:40-40,360:20-20,360:45-45,360:15-15,360:50-50,360:10-10,360:5-5,360:10-10,360:5-5
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	46	Route 131
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,313:25-30,313:35-40,313:40-45
+M	0	47	Route 132
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,116:25-30,313:35-40,313:40-45
+M	0	48	Route 133
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,116:25-30,313:35-40,313:40-45
+M	0	49	Route 134
+W	72:5-35,309:10-30,309:15-25,310:25-30,310:25-30
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,331:30-35,313:30-35,116:25-30,313:35-40,313:40-45
+M	0	50	Underwater Route 124
+W	373:20-30,170:20-30,373:30-35,381:30-35,381:30-35
+M	0	51	Underwater Route 126
+W	373:20-30,170:20-30,373:30-35,381:30-35,381:30-35
+M	0	52	Underwater Route 127
+M	0	53	Underwater Route 128
+M	0	54	Underwater Route 129
+M	0	55	Underwater Route 105
+M	0	56	Underwater Route 125
+M	1	0	Littleroot Town Brendans House 1F
+M	1	1	Littleroot Town Brendans House 2F
+M	1	2	Littleroot Town Mays House 1F
+M	1	3	Littleroot Town Mays House 2F
+M	1	4	Littleroot Town Professor Birchs Lab
+M	2	0	Oldale Town House 1
+M	2	1	Oldale Town House 2
+M	2	2	Oldale Town Pok mon Center 1F
+M	2	3	Oldale Town Pok mon Center 2F
+M	2	4	Oldale Town Mart
+M	3	0	Dewford Town House 1
+M	3	1	Dewford Town Pok mon Center 1F
+M	3	2	Dewford Town Pok mon Center 2F
+M	3	3	Dewford Town Gym
+M	3	4	Dewford Town Hall
+M	3	5	Dewford Town House 2
+M	4	0	Lavaridge Town Herb Shop
+M	4	1	Lavaridge Town Gym 1F
+M	4	2	Lavaridge Town Gym B1F
+M	4	3	Lavaridge Town House
+M	4	4	Lavaridge Town Mart
+M	4	5	Lavaridge Town Pok mon Center 1F
+M	4	6	Lavaridge Town Pok mon Center 2F
+M	5	0	Fallarbor Town Mart
+M	5	1	Fallarbor Town Battle Tent Lobby
+M	5	2	Fallarbor Town Battle Tent Corridor
+M	5	3	Fallarbor Town Battle Tent Battle Room
+M	5	4	Fallarbor Town Pok mon Center 1F
+M	5	5	Fallarbor Town Pok mon Center 2F
+M	5	6	Fallarbor Town Cozmos House
+M	5	7	Fallarbor Town Move Relearners House
+M	6	0	Verdanturf Town Battle Tent Lobby
+M	6	1	Verdanturf Town Battle Tent Corridor
+M	6	2	Verdanturf Town Battle Tent Battle Room
+M	6	3	Verdanturf Town Mart
+M	6	4	Verdanturf Town Pok mon Center 1F
+M	6	5	Verdanturf Town Pok mon Center 2F
+M	6	6	Verdanturf Town Wandas House
+M	6	7	Verdanturf Town Friendship Raters House
+M	6	8	Verdanturf Town House
+M	7	0	Pacifidlog Town Pok mon Center 1F
+M	7	1	Pacifidlog Town Pok mon Center 2F
+M	7	2	Pacifidlog Town House 1
+M	7	3	Pacifidlog Town House 2
+M	7	4	Pacifidlog Town House 3
+M	7	5	Pacifidlog Town House 4
+M	7	6	Pacifidlog Town House 5
+M	8	0	Petalburg City Wallys House
+M	8	1	Petalburg City Gym
+M	8	2	Petalburg City House 1
+M	8	3	Petalburg City House 2
+M	8	4	Petalburg City Pok mon Center 1F
+M	8	5	Petalburg City Pok mon Center 2F
+M	8	6	Petalburg City Mart
+M	9	0	Slateport City Sterns Shipyard 1F
+M	9	1	Slateport City Sterns Shipyard 2F
+M	9	2	Slateport City Battle Tent Lobby
+M	9	3	Slateport City Battle Tent Corridor
+M	9	4	Slateport City Battle Tent Battle Room
+M	9	5	Slateport City Name Raters House
+M	9	6	Slateport City Pok mon Fan Club
+M	9	7	Slateport City Oceanic Museum 1F
+M	9	8	Slateport City Oceanic Museum 2F
+M	9	9	Slateport City Harbor
+M	9	10	Slateport City House
+M	9	11	Slateport City Pok mon Center 1F
+M	9	12	Slateport City Pok mon Center 2F
+M	9	13	Slateport City Mart
+M	10	0	Mauville City Gym
+M	10	1	Mauville City Bike Shop
+M	10	2	Mauville City House 1
+M	10	3	Mauville City Game Corner
+M	10	4	Mauville City House 2
+M	10	5	Mauville City Pok mon Center 1F
+M	10	6	Mauville City Pok mon Center 2F
+M	10	7	Mauville City Mart
+M	11	0	Rustboro City Devon Corp 1F
+M	11	1	Rustboro City Devon Corp 2F
+M	11	2	Rustboro City Devon Corp 3F
+M	11	3	Rustboro City Gym
+M	11	4	Rustboro City Pok mon School
+M	11	5	Rustboro City Pok mon Center 1F
+M	11	6	Rustboro City Pok mon Center 2F
+M	11	7	Rustboro City Mart
+M	11	8	Rustboro City Flat 1 1F
+M	11	9	Rustboro City Flat 1 2F
+M	11	10	Rustboro City House 1
+M	11	11	Rustboro City Cutters House
+M	11	12	Rustboro City House 2
+M	11	13	Rustboro City Flat 2 1F
+M	11	14	Rustboro City Flat 2 2F
+M	11	15	Rustboro City Flat 2 3F
+M	11	16	Rustboro City House 3
+M	12	0	Fortree City House 1
+M	12	1	Fortree City Gym
+M	12	2	Fortree City Pok mon Center 1F
+M	12	3	Fortree City Pok mon Center 2F
+M	12	4	Fortree City Mart
+M	12	5	Fortree City House 2
+M	12	6	Fortree City House 3
+M	12	7	Fortree City House 4
+M	12	8	Fortree City House 5
+M	12	9	Fortree City Decoration Shop
+M	13	0	Lilycove City Cove Lily Motel 1F
+M	13	1	Lilycove City Cove Lily Motel 2F
+M	13	2	Lilycove City Lilycove Museum 1F
+M	13	3	Lilycove City Lilycove Museum 2F
+M	13	4	Lilycove City Contest Lobby
+M	13	5	Lilycove City Contest Hall
+M	13	6	Lilycove City Pok mon Center 1F
+M	13	7	Lilycove City Pok mon Center 2F
+M	13	8	Lilycove City Unused Mart
+M	13	9	Lilycove City Pok mon Trainer Fan Club
+M	13	10	Lilycove City Harbor
+M	13	11	Lilycove City Move Deleters House
+M	13	12	Lilycove City House 1
+M	13	13	Lilycove City House 2
+M	13	14	Lilycove City House 3
+M	13	15	Lilycove City House 4
+M	13	16	Lilycove City Department Store 1F
+M	13	17	Lilycove City Department Store 2F
+M	13	18	Lilycove City Department Store 3F
+M	13	19	Lilycove City Department Store 4F
+M	13	20	Lilycove City Department Store 5F
+M	13	21	Lilycove City Department Store Rooftop
+M	13	22	Lilycove City Department Store Elevator
+M	14	0	Mossdeep City Gym
+M	14	1	Mossdeep City House 1
+M	14	2	Mossdeep City House 2
+M	14	3	Mossdeep City Pok mon Center 1F
+M	14	4	Mossdeep City Pok mon Center 2F
+M	14	5	Mossdeep City Mart
+M	14	6	Mossdeep City House 3
+M	14	7	Mossdeep City Stevens House
+M	14	8	Mossdeep City House 4
+M	14	9	Mossdeep City Space Center 1F
+M	14	10	Mossdeep City Space Center 2F
+M	14	11	Mossdeep City Game Corner 1F
+M	14	12	Mossdeep City Game Corner B1F
+M	15	0	Sootopolis City Gym 1F
+M	15	1	Sootopolis City Gym B1F
+M	15	2	Sootopolis City Pok mon Center 1F
+M	15	3	Sootopolis City Pok mon Center 2F
+M	15	4	Sootopolis City Mart
+M	15	5	Sootopolis City House 1
+M	15	6	Sootopolis City House 2
+M	15	7	Sootopolis City House 3
+M	15	8	Sootopolis City House 4
+M	15	9	Sootopolis City House 5
+M	15	10	Sootopolis City House 6
+M	15	11	Sootopolis City House 7
+M	15	12	Sootopolis City Lotad And Seedot House
+M	15	13	Sootopolis City Mystery Events House 1F
+M	15	14	Sootopolis City Mystery Events House B1F
+M	16	0	Ever Grande City Sidneys Room
+M	16	1	Ever Grande City Phoebes Room
+M	16	2	Ever Grande City Glacias Room
+M	16	3	Ever Grande City Drakes Room
+M	16	4	Ever Grande City Champions Room
+M	16	5	Ever Grande City Hall 1
+M	16	6	Ever Grande City Hall 2
+M	16	7	Ever Grande City Hall 3
+M	16	8	Ever Grande City Hall 4
+M	16	9	Ever Grande City Hall 5
+M	16	10	Ever Grande City Pok mon League 1F
+M	16	11	Ever Grande City Hall Of Fame
+M	16	12	Ever Grande City Pok mon Center 1F
+M	16	13	Ever Grande City Pok mon Center 2F
+M	16	14	Ever Grande City Pok mon League 2F
+M	17	0	Route 104 Mr. Brineys House
+M	17	1	Route 104 Pretty Petal Flower Shop
+M	18	0	Route 111 Winstrate Familys House
+M	18	1	Route 111 Old Ladys Rest Stop
+M	19	0	Route 112 Cable Car Station
+M	19	1	Mt. Chimney Cable Car Station
+M	20	0	Route 114 Fossil Maniacs House
+M	20	1	Route 114 Fossil Maniacs Tunnel
+M	20	2	Route 114 Lanettes House
+M	21	0	Route 116 Tunnelers Rest House
+M	22	0	Route 117 Pok mon Day Care
+M	23	0	Route 121 Safari Zone Entrance
+M	24	0	Meteor Falls 1F 1 R
+L	41:16-16,41:17-17,41:18-18,41:15-15,41:14-14,349:16-16,349:18-18,349:14-14,41:19-19,41:20-20,41:19-19,41:20-20
+W	41:5-35,41:30-35,349:25-35,349:15-25,349:5-15
+F	129:5-10,118:5-10,129:10-30,118:10-30,323:10-30,323:25-30,323:30-35,323:20-25,323:35-40,323:40-45
+M	24	1	Meteor Falls 1F 2 R
+L	42:33-33,42:35-35,42:33-33,349:35-35,349:33-33,349:37-37,42:35-35,349:39-39,42:38-38,42:40-40,42:38-38,42:40-40
+W	42:30-35,42:30-35,349:25-35,349:15-25,349:5-15
+F	129:5-10,118:5-10,129:10-30,118:10-30,323:10-30,323:25-30,323:30-35,324:30-35,324:35-40,324:40-45
+M	24	2	Meteor Falls B1F 1 R
+L	42:33-33,42:35-35,42:33-33,349:35-35,349:33-33,349:37-37,42:35-35,349:39-39,42:38-38,42:40-40,42:38-38,42:40-40
+W	42:30-35,42:30-35,349:25-35,349:15-25,349:5-15
+F	129:5-10,118:5-10,129:10-30,118:10-30,323:10-30,323:25-30,323:30-35,324:30-35,324:35-40,324:40-45
+M	24	3	Meteor Falls B1F 2 R
+L	42:33-33,42:35-35,395:30-30,349:35-35,395:35-35,349:37-37,395:25-25,349:39-39,42:38-38,42:40-40,42:38-38,42:40-40
+W	42:30-35,42:30-35,349:25-35,349:15-25,349:5-15
+F	129:5-10,118:5-10,129:10-30,118:10-30,323:10-30,323:25-30,323:30-35,324:30-35,324:35-40,324:40-45
+M	24	4	Rusturf Tunnel
+L	370:6-6,370:7-7,370:6-6,370:6-6,370:7-7,370:7-7,370:5-5,370:8-8,370:5-5,370:8-8,370:5-5,370:8-8
+M	24	5	Underwater Sootopolis City
+M	24	6	Desert Ruins
+M	24	7	Granite Cave 1F
+L	41:7-7,335:8-8,335:7-7,41:8-8,335:9-9,63:8-8,335:10-10,335:6-6,74:7-7,74:8-8,74:6-6,74:9-9
+M	24	8	Granite Cave B1F
+L	41:9-9,382:10-10,382:9-9,382:11-11,41:10-10,63:9-9,335:10-10,335:11-11,322:10-10,322:10-10,322:9-9,322:11-11
+M	24	9	Granite Cave B2F
+L	41:10-10,382:11-11,382:10-10,41:11-11,382:12-12,63:10-10,322:10-10,322:11-11,322:12-12,322:10-10,322:12-12,322:10-10
+R	74:10-15,320:10-20,74:5-10,74:15-20,74:15-20
+M	24	10	Granite Cave Stevens Room
+L	41:7-7,335:8-8,335:7-7,41:8-8,335:9-9,63:8-8,335:10-10,335:6-6,382:7-7,382:8-8,382:7-7,382:8-8
+M	24	11	Petalburg Woods
+L	286:5-5,290:5-5,306:5-5,286:6-6,291:5-5,293:5-5,290:6-6,306:6-6,304:5-5,364:5-5,304:6-6,364:6-6
+M	24	12	Mt. Chimney
+M	24	13	Jagged Pass
+L	339:21-21,339:21-21,66:21-21,339:20-20,351:20-20,66:20-20,351:21-21,66:22-22,339:22-22,351:22-22,339:22-22,351:22-22
+M	24	14	Fiery Path
+L	339:15-15,109:15-15,339:16-16,66:15-15,321:15-15,218:15-15,109:16-16,66:16-16,321:14-14,321:16-16,88:14-14,88:14-14
+M	24	15	Mt. Pyre 1F
+L	377:27-27,377:28-28,377:26-26,377:25-25,377:29-29,377:24-24,377:23-23,377:22-22,377:29-29,377:24-24,377:29-29,377:24-24
+M	24	16	Mt. Pyre 2F
+L	377:27-27,377:28-28,377:26-26,377:25-25,377:29-29,377:24-24,377:23-23,377:22-22,377:29-29,377:24-24,377:29-29,377:24-24
+M	24	17	Mt. Pyre 3F
+L	377:27-27,377:28-28,377:26-26,377:25-25,377:29-29,377:24-24,377:23-23,377:22-22,377:29-29,377:24-24,377:29-29,377:24-24
+M	24	18	Mt. Pyre 4F
+L	377:27-27,377:28-28,377:26-26,377:25-25,377:29-29,377:24-24,377:23-23,377:22-22,361:27-27,361:27-27,361:25-25,361:29-29
+M	24	19	Mt. Pyre 5F
+L	377:27-27,377:28-28,377:26-26,377:25-25,377:29-29,377:24-24,377:23-23,377:22-22,361:27-27,361:27-27,361:25-25,361:29-29
+M	24	20	Mt. Pyre 6F
+L	377:27-27,377:28-28,377:26-26,377:25-25,377:29-29,377:24-24,377:23-23,377:22-22,361:27-27,361:27-27,361:25-25,361:29-29
+M	24	21	Mt. Pyre Exterior
+L	377:27-27,377:27-27,377:28-28,377:29-29,37:29-29,37:27-27,37:29-29,37:25-25,309:27-27,309:27-27,309:26-26,309:28-28
+M	24	22	Mt. Pyre Summit
+L	377:28-28,377:29-29,377:27-27,377:26-26,377:30-30,377:25-25,377:24-24,361:28-28,361:26-26,361:30-30,411:28-28,411:28-28
+M	24	23	Aqua Hideout 1F
+M	24	24	Aqua Hideout B1F
+M	24	25	Aqua Hideout B2F
+M	24	26	Underwater Seafloor Cavern
+M	24	27	Seafloor Cavern Entrance
+W	72:5-35,41:5-35,41:30-35,42:30-35,42:30-35
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	24	28	Seafloor Cavern Room 1
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	29	Seafloor Cavern Room 2
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	30	Seafloor Cavern Room 3
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	31	Seafloor Cavern Room 4
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	32	Seafloor Cavern Room 5
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	33	Seafloor Cavern Room 6
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+W	72:5-35,41:5-35,41:30-35,42:30-35,42:30-35
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	24	34	Seafloor Cavern Room 7
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+W	72:5-35,41:5-35,41:30-35,42:30-35,42:30-35
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	24	35	Seafloor Cavern Room 8
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	36	Seafloor Cavern Room 9
+M	24	37	Cave Of Origin Entrance
+L	41:30-30,41:31-31,41:32-32,41:33-33,41:28-28,41:29-29,41:34-34,41:35-35,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	38	Cave Of Origin 1F
+L	41:30-30,41:31-31,41:32-32,322:30-30,322:32-32,322:34-34,41:33-33,41:34-34,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	39	Cave Of Origin Unused Ruby Sapphire Map 1
+L	41:30-30,41:31-31,41:32-32,322:30-30,322:32-32,322:34-34,41:33-33,41:34-34,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	40	Cave Of Origin Unused Ruby Sapphire Map 2
+L	41:30-30,41:31-31,41:32-32,322:30-30,322:32-32,322:34-34,41:33-33,41:34-34,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	41	Cave Of Origin Unused Ruby Sapphire Map 3
+L	41:30-30,41:31-31,41:32-32,322:30-30,322:32-32,322:34-34,41:33-33,41:34-34,42:34-34,42:35-35,42:33-33,42:36-36
+M	24	42	Cave Of Origin B1F
+M	24	43	Victory Road 1F
+L	42:40-40,336:40-40,383:40-40,371:40-40,41:36-36,335:36-36,42:38-38,336:38-38,382:36-36,370:36-36,382:36-36,370:36-36
+M	24	44	Victory Road B1F
+L	42:40-40,336:40-40,383:40-40,383:40-40,42:38-38,336:38-38,42:42-42,336:42-42,383:42-42,355:38-38,383:42-42,355:38-38
+R	75:30-40,74:30-40,75:35-40,75:35-40,75:35-40
+M	24	45	Victory Road B2F
+L	42:40-40,322:40-40,383:40-40,383:40-40,42:42-42,322:42-42,42:44-44,322:44-44,383:42-42,355:42-42,383:44-44,355:44-44
+W	42:30-35,42:25-30,42:35-40,42:35-40,42:35-40
+F	129:5-10,118:5-10,129:10-30,118:10-30,323:10-30,323:25-30,323:30-35,324:30-35,324:35-40,324:40-45
+M	24	46	Shoal Cave Low Tide Entrance Room
+N	Shoal Cave tide: Low Tide (03:00-08:59 / 15:00-20:59)
+L	41:26-26,341:26-26,41:28-28,341:28-28,41:30-30,341:30-30,41:32-32,341:32-32,42:32-32,341:32-32,42:32-32,341:32-32
+W	72:5-35,41:5-35,341:25-30,341:25-30,341:25-35
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	24	47	Shoal Cave Low Tide Inner Room
+N	Shoal Cave tide: Low Tide
+L	41:26-26,341:26-26,41:28-28,341:28-28,41:30-30,341:30-30,41:32-32,341:32-32,42:32-32,341:32-32,42:32-32,341:32-32
+W	72:5-35,41:5-35,341:25-30,341:25-30,341:25-35
+F	129:5-10,72:5-10,129:10-30,72:10-30,313:10-30,313:25-30,313:30-35,313:20-25,313:35-40,313:40-45
+M	24	48	Shoal Cave Low Tide Stairs Room
+N	Shoal Cave tide: Low Tide
+L	41:26-26,341:26-26,41:28-28,341:28-28,41:30-30,341:30-30,41:32-32,341:32-32,42:32-32,341:32-32,42:32-32,341:32-32
+M	24	49	Shoal Cave Low Tide Lower Room
+N	Shoal Cave tide: Low Tide
+L	41:26-26,341:26-26,41:28-28,341:28-28,41:30-30,341:30-30,41:32-32,341:32-32,42:32-32,341:32-32,42:32-32,341:32-32
+M	24	50	Shoal Cave High Tide Entrance Room
+M	24	51	Shoal Cave High Tide Inner Room
+M	24	52	New Mauville Entrance
+L	100:24-24,81:24-24,100:25-25,81:25-25,100:23-23,81:23-23,100:26-26,81:26-26,100:22-22,81:22-22,100:22-22,81:22-22
+M	24	53	New Mauville Inside
+L	100:24-24,81:24-24,100:25-25,81:25-25,100:23-23,81:23-23,100:26-26,81:26-26,100:22-22,81:22-22,101:26-26,82:26-26
+M	24	54	Abandoned Ship Deck
+M	24	55	Abandoned Ship Corridors 1F
+M	24	56	Abandoned Ship Rooms 1F
+M	24	57	Abandoned Ship Corridors B1F
+M	24	58	Abandoned Ship Rooms B1F
+W	72:5-35,72:5-35,72:5-35,72:5-35,73:30-35
+F	129:5-10,72:5-10,129:10-30,72:10-30,72:10-30,72:25-30,72:30-35,73:30-35,73:25-30,73:20-25
+M	24	59	Abandoned Ship Rooms 2 B1F
+M	24	60	Abandoned Ship Underwater 1
+M	24	61	Abandoned Ship Room B1F
+M	24	62	Abandoned Ship Rooms 2 1F
+M	24	63	Abandoned Ship Captains Office
+M	24	64	Abandoned Ship Underwater 2
+M	24	65	Abandoned Ship Hidden Floor Corridors
+W	72:5-35,72:5-35,72:5-35,72:5-35,73:30-35
+F	129:5-10,72:5-10,129:10-30,72:10-30,72:10-30,72:25-30,72:30-35,73:30-35,73:25-30,73:20-25
+M	24	66	Abandoned Ship Hidden Floor Rooms
+M	24	67	Island Cave
+M	24	68	Ancient Tomb
+M	24	69	Underwater Route 134
+M	24	70	Underwater Sealed Chamber
+M	24	71	Sealed Chamber Outer Room
+M	24	72	Sealed Chamber Inner Room
+M	24	73	Scorched Slab
+M	24	74	Aqua Hideout Unused Ruby Map 1
+M	24	75	Aqua Hideout Unused Ruby Map 2
+M	24	76	Aqua Hideout Unused Ruby Map 3
+M	24	77	Sky Pillar Entrance
+M	24	78	Sky Pillar Outside
+M	24	79	Sky Pillar 1F
+L	322:33-33,42:34-34,42:35-35,322:34-34,319:36-36,378:37-37,378:38-38,319:36-36,319:37-37,319:38-38,319:37-37,319:38-38
+M	24	80	Sky Pillar 2F
+M	24	81	Sky Pillar 3F
+L	322:33-33,42:34-34,42:35-35,322:34-34,319:36-36,378:37-37,378:38-38,319:36-36,319:37-37,319:38-38,319:37-37,319:38-38
+M	24	82	Sky Pillar 4F
+M	24	83	Shoal Cave Low Tide Ice Room
+N	Snorunt room (Low Tide)
+L	41:26-26,341:26-26,41:28-28,341:28-28,41:30-30,341:30-30,346:26-26,341:32-32,42:30-30,346:28-28,42:32-32,346:30-30
+M	24	84	Sky Pillar 5F
+L	322:33-33,42:34-34,42:35-35,322:34-34,319:36-36,378:37-37,378:38-38,319:36-36,319:37-37,359:38-38,359:39-39,359:39-39
+M	24	85	Sky Pillar Top
+M	24	86	Magma Hideout 1F
+L	74:27-27,321:28-28,74:28-28,321:30-30,74:29-29,74:30-30,74:30-30,75:30-30,75:30-30,75:31-31,75:32-32,75:33-33
+M	24	87	Magma Hideout 2F 1 R
+L	74:27-27,321:28-28,74:28-28,321:30-30,74:29-29,74:30-30,74:30-30,75:30-30,75:30-30,75:31-31,75:32-32,75:33-33
+M	24	88	Magma Hideout 2F 2 R
+L	74:27-27,321:28-28,74:28-28,321:30-30,74:29-29,74:30-30,74:30-30,75:30-30,75:30-30,75:31-31,75:32-32,75:33-33
+M	24	89	Magma Hideout 3F 1 R
+L	74:27-27,321:28-28,74:28-28,321:30-30,74:29-29,74:30-30,74:30-30,75:30-30,75:30-30,75:31-31,75:32-32,75:33-33
+M	24	90	Magma Hideout 3F 2 R
+L	74:27-27,321:28-28,74:28-28,321:30-30,74:29-29,74:30-30,74:30-30,75:30-30,75:30-30,75:31-31,75:32-32,75:33-33
+M	24	91	Magma Hideout 4F
+L	74:27-27,321:28-28,74:28-28,321:30-30,74:29-29,74:30-30,74:30-30,75:30-30,75:30-30,75:31-31,75:32-32,75:33-33
+M	24	92	Magma Hideout 3F 3 R
+L	74:27-27,321:28-28,74:28-28,321:30-30,74:29-29,74:30-30,74:30-30,75:30-30,75:30-30,75:31-31,75:32-32,75:33-33
+M	24	93	Magma Hideout 2F 3 R
+L	74:27-27,321:28-28,74:28-28,321:30-30,74:29-29,74:30-30,74:30-30,75:30-30,75:30-30,75:31-31,75:32-32,75:33-33
+M	24	94	Mirage Tower 1F
+N	Mirage Tower crumbles after taking a fossil
+L	27:21-21,332:21-21,27:20-20,332:20-20,27:20-20,332:20-20,27:22-22,332:22-22,27:23-23,332:23-23,27:24-24,332:24-24
+M	24	95	Mirage Tower 2F
+N	Mirage Tower crumbles after taking a fossil
+L	27:21-21,332:21-21,27:20-20,332:20-20,27:20-20,332:20-20,27:22-22,332:22-22,27:23-23,332:23-23,27:24-24,332:24-24
+M	24	96	Mirage Tower 3F
+N	Mirage Tower crumbles after taking a fossil
+L	27:21-21,332:21-21,27:20-20,332:20-20,27:20-20,332:20-20,27:22-22,332:22-22,27:23-23,332:23-23,27:24-24,332:24-24
+M	24	97	Mirage Tower 4F
+N	Mirage Tower crumbles after taking a fossil
+L	27:21-21,332:21-21,27:20-20,332:20-20,27:20-20,332:20-20,27:22-22,332:22-22,27:23-23,332:23-23,27:24-24,332:24-24
+M	24	98	Desert Underpass
+L	132:38-38,370:35-35,132:40-40,371:40-40,132:41-41,370:36-36,371:38-38,132:42-42,370:38-38,132:43-43,371:44-44,132:45-45
+M	24	99	Artisan Cave B1F
+L	235:40-40,235:41-41,235:42-42,235:43-43,235:44-44,235:45-45,235:46-46,235:47-47,235:48-48,235:49-49,235:50-50,235:50-50
+M	24	100	Artisan Cave 1F
+L	235:40-40,235:41-41,235:42-42,235:43-43,235:44-44,235:45-45,235:46-46,235:47-47,235:48-48,235:49-49,235:50-50,235:50-50
+M	24	101	Underwater Marine Cave
+M	24	102	Marine Cave Entrance
+M	24	103	Marine Cave End
+M	24	104	Terra Cave Entrance
+M	24	105	Terra Cave End
+M	24	106	Altering Cave
+N	Default pool: Zubat (Mystery Gift changes pool)
+L	235:22-22,235:24-24,235:20-20,235:26-26,235:22-22,235:24-24,235:28-28,235:18-18,235:20-20,235:26-26,235:20-20,235:26-26
+M	24	107	Meteor Falls Stevens Cave
+L	42:33-33,42:35-35,42:33-33,349:35-35,349:33-33,349:37-37,42:35-35,349:39-39,42:38-38,42:40-40,42:38-38,42:40-40
+M	25	0	Secret Base Red Cave 1
+M	25	1	Secret Base Brown Cave 1
+M	25	2	Secret Base Blue Cave 1
+M	25	3	Secret Base Yellow Cave 1
+M	25	4	Secret Base Tree 1
+M	25	5	Secret Base Shrub 1
+M	25	6	Secret Base Red Cave 2
+M	25	7	Secret Base Brown Cave 2
+M	25	8	Secret Base Blue Cave 2
+M	25	9	Secret Base Yellow Cave 2
+M	25	10	Secret Base Tree 2
+M	25	11	Secret Base Shrub 2
+M	25	12	Secret Base Red Cave 3
+M	25	13	Secret Base Brown Cave 3
+M	25	14	Secret Base Blue Cave 3
+M	25	15	Secret Base Yellow Cave 3
+M	25	16	Secret Base Tree 3
+M	25	17	Secret Base Shrub 3
+M	25	18	Secret Base Red Cave 4
+M	25	19	Secret Base Brown Cave 4
+M	25	20	Secret Base Blue Cave 4
+M	25	21	Secret Base Yellow Cave 4
+M	25	22	Secret Base Tree 4
+M	25	23	Secret Base Shrub 4
+M	25	24	Battle Colosseum 2 P
+M	25	25	Trade Center
+M	25	26	Record Corner
+M	25	27	Battle Colosseum 4 P
+M	25	28	Contest Hall
+M	25	29	Unused Contest Hall 1
+M	25	30	Unused Contest Hall 2
+M	25	31	Unused Contest Hall 3
+M	25	32	Unused Contest Hall 4
+M	25	33	Unused Contest Hall 5
+M	25	34	Unused Contest Hall 6
+M	25	35	Contest Hall Beauty
+M	25	36	Contest Hall Tough
+M	25	37	Contest Hall Cool
+M	25	38	Contest Hall Smart
+M	25	39	Contest Hall Cute
+M	25	40	Inside Of Truck
+M	25	41	SS Tidal Corridor
+M	25	42	SS Tidal Lower Deck
+M	25	43	SS Tidal Rooms
+M	25	44	Battle Pyramid Square 01
+M	25	45	Battle Pyramid Square 02
+M	25	46	Battle Pyramid Square 03
+M	25	47	Battle Pyramid Square 04
+M	25	48	Battle Pyramid Square 05
+M	25	49	Battle Pyramid Square 06
+M	25	50	Battle Pyramid Square 07
+M	25	51	Battle Pyramid Square 08
+M	25	52	Battle Pyramid Square 09
+M	25	53	Battle Pyramid Square 10
+M	25	54	Battle Pyramid Square 11
+M	25	55	Battle Pyramid Square 12
+M	25	56	Battle Pyramid Square 13
+M	25	57	Battle Pyramid Square 14
+M	25	58	Battle Pyramid Square 15
+M	25	59	Battle Pyramid Square 16
+M	25	60	Union Room
+M	26	0	Safari Zone Northwest
+L	111:27-27,43:27-27,111:29-29,43:29-29,84:27-27,44:29-29,44:31-31,84:29-29,85:29-29,127:27-27,85:31-31,127:29-29
+W	54:20-30,54:20-30,54:30-35,55:30-35,55:25-40
+F	129:5-10,118:5-10,129:10-30,118:10-25,118:10-30,118:25-30,118:30-35,119:30-35,119:35-40,119:25-30
+M	26	1	Safari Zone North
+L	231:27-27,43:27-27,231:29-29,43:29-29,177:27-27,44:29-29,44:31-31,177:29-29,178:29-29,214:27-27,178:31-31,214:29-29
+R	74:10-15,74:5-10,74:15-20,74:20-25,74:25-30
+M	26	2	Safari Zone Southwest
+L	43:25-25,43:27-27,203:25-25,203:27-27,177:25-25,84:27-27,44:25-25,202:27-27,25:25-25,202:27-27,25:27-27,202:29-29
+W	54:20-30,54:20-30,54:30-35,54:30-35,54:30-35
+F	129:5-10,118:5-10,129:10-30,118:10-25,118:10-30,118:25-30,118:30-35,119:30-35,119:35-40,119:25-30
+M	26	3	Safari Zone South
+L	43:25-25,43:27-27,203:25-25,203:27-27,177:25-25,84:25-25,44:25-25,202:27-27,25:25-25,202:27-27,25:27-27,202:29-29
+M	26	4	Battle Frontier Outside West
+M	26	5	Battle Frontier Battle Tower Lobby
+M	26	6	Battle Frontier Battle Tower Elevator
+M	26	7	Battle Frontier Battle Tower Corridor
+M	26	8	Battle Frontier Battle Tower Battle Room
+M	26	9	Southern Island Exterior
+M	26	10	Southern Island Interior
+M	26	11	Safari Zone Rest House
+M	26	12	Safari Zone Northeast
+L	190:33-33,216:34-34,190:35-35,216:36-36,191:34-34,165:33-33,163:35-35,204:34-34,228:36-36,241:37-37,228:39-39,241:40-40
+R	213:25-30,213:20-25,213:30-35,213:30-35,213:35-40
+M	26	13	Safari Zone Southeast
+L	191:33-33,179:34-34,191:35-35,179:36-36,190:34-34,167:33-33,163:35-35,209:34-34,234:36-36,207:37-37,234:39-39,207:40-40
+W	194:25-30,183:25-30,183:25-30,183:30-35,195:35-40
+F	129:25-30,118:25-30,129:25-30,118:25-30,223:30-35,118:25-30,223:25-30,223:30-35,223:30-35,224:35-40
+M	26	14	Battle Frontier Outside East
+M	26	15	Battle Frontier Battle Tower Multi Partner Room
+M	26	16	Battle Frontier Battle Tower Multi Corridor
+M	26	17	Battle Frontier Battle Tower Multi Battle Room
+M	26	18	Battle Frontier Battle Dome Lobby
+M	26	19	Battle Frontier Battle Dome Corridor
+M	26	20	Battle Frontier Battle Dome Pre Battle Room
+M	26	21	Battle Frontier Battle Dome Battle Room
+M	26	22	Battle Frontier Battle Palace Lobby
+M	26	23	Battle Frontier Battle Palace Corridor
+M	26	24	Battle Frontier Battle Palace Battle Room
+M	26	25	Battle Frontier Battle Pyramid Lobby
+M	26	26	Battle Frontier Battle Pyramid Floor
+M	26	27	Battle Frontier Battle Pyramid Top
+M	26	28	Battle Frontier Battle Arena Lobby
+M	26	29	Battle Frontier Battle Arena Corridor
+M	26	30	Battle Frontier Battle Arena Battle Room
+M	26	31	Battle Frontier Battle Factory Lobby
+M	26	32	Battle Frontier Battle Factory Pre Battle Room
+M	26	33	Battle Frontier Battle Factory Battle Room
+M	26	34	Battle Frontier Battle Pike Lobby
+M	26	35	Battle Frontier Battle Pike Corridor
+M	26	36	Battle Frontier Battle Pike Three Path Room
+M	26	37	Battle Frontier Battle Pike Room Normal
+M	26	38	Battle Frontier Battle Pike Room Final
+M	26	39	Battle Frontier Battle Pike Room Wild Mons
+M	26	40	Battle Frontier Ranking Hall
+M	26	41	Battle Frontier Lounge 1
+M	26	42	Battle Frontier Exchange Service Corner
+M	26	43	Battle Frontier Lounge 2
+M	26	44	Battle Frontier Lounge 3
+M	26	45	Battle Frontier Lounge 4
+M	26	46	Battle Frontier Scotts House
+M	26	47	Battle Frontier Lounge 5
+M	26	48	Battle Frontier Lounge 6
+M	26	49	Battle Frontier Lounge 7
+M	26	50	Battle Frontier Reception Gate
+M	26	51	Battle Frontier Lounge 8
+M	26	52	Battle Frontier Lounge 9
+M	26	53	Battle Frontier Pok mon Center 1F
+M	26	54	Battle Frontier Pok mon Center 2F
+M	26	55	Battle Frontier Mart
+M	26	56	Faraway Island Entrance
+M	26	57	Faraway Island Interior
+M	26	58	Birth Island Exterior
+M	26	59	Birth Island Harbor
+M	26	60	Trainer Hill Entrance
+M	26	61	Trainer Hill 1F
+M	26	62	Trainer Hill 2F
+M	26	63	Trainer Hill 3F
+M	26	64	Trainer Hill 4F
+M	26	65	Trainer Hill Roof
+M	26	66	Navel Rock Exterior
+M	26	67	Navel Rock Harbor
+M	26	68	Navel Rock Entrance
+M	26	69	Navel Rock B1F
+M	26	70	Navel Rock Fork
+M	26	71	Navel Rock Up 1
+M	26	72	Navel Rock Up 2
+M	26	73	Navel Rock Up 3
+M	26	74	Navel Rock Up 4
+M	26	75	Navel Rock Top
+M	26	76	Navel Rock Down 01
+M	26	77	Navel Rock Down 02
+M	26	78	Navel Rock Down 03
+M	26	79	Navel Rock Down 04
+M	26	80	Navel Rock Down 05
+M	26	81	Navel Rock Down 06
+M	26	82	Navel Rock Down 07
+M	26	83	Navel Rock Down 08
+M	26	84	Navel Rock Down 09
+M	26	85	Navel Rock Down 10
+M	26	86	Navel Rock Down 11
+M	26	87	Navel Rock Bottom
+M	26	88	Trainer Hill Elevator
+M	27	0	Route 104 Prototype
+M	27	1	Route 104 Prototype Pretty Petal Flower Shop
+M	28	0	Route 109 Seashore House
+M	29	0	Route 110 Trick House Entrance
+M	29	1	Route 110 Trick House End
+M	29	2	Route 110 Trick House Corridor
+M	29	3	Route 110 Trick House Puzzle 1
+M	29	4	Route 110 Trick House Puzzle 2
+M	29	5	Route 110 Trick House Puzzle 3
+M	29	6	Route 110 Trick House Puzzle 4
+M	29	7	Route 110 Trick House Puzzle 5
+M	29	8	Route 110 Trick House Puzzle 6
+M	29	9	Route 110 Trick House Puzzle 7
+M	29	10	Route 110 Trick House Puzzle 8
+M	29	11	Route 110 Seaside Cycling Road South Entrance
+M	29	12	Route 110 Seaside Cycling Road North Entrance
+M	30	0	Route 113 Glass Workshop
+M	31	0	Route 123 Berry Masters House
+M	32	0	Route 119 Weather Institute 1F
+M	32	1	Route 119 Weather Institute 2F
+M	32	2	Route 119 House
+M	33	0	Route 124 Diving Treasure Hunters House

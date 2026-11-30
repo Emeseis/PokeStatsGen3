@@ -38,7 +38,10 @@ class HudLayoutTest {
         selectedTab: Int = 1,
         hasEnemy: Boolean = true,
         partySlots: Int = 2,
-        brightnessMode: BrightnessMode = BrightnessMode.DIM
+        brightnessMode: BrightnessMode = BrightnessMode.DIM,
+        mapValid: Boolean = false,
+        mapState: ResolvedMapMethod? = null,
+        inBattle: Boolean = hasEnemy
     ): OverlayUiState {
         val party = List(Gen3Decoder.PARTY_SIZE) { i ->
             if (i < partySlots) fakeMon(0x1000L + i) else null
@@ -48,10 +51,13 @@ class HudLayoutTest {
             selectedTab = selectedTab,
             party = party,
             enemy = if (hasEnemy) fakeMon(0x9999L) else null,
-            autoWildEnabled = true,
+            autoModeEnabled = true,
             brightnessMode = brightnessMode,
             activeBrightnessMode = BrightnessMode.DIM,
-            gameVersion = Gen3Version.EMERALD
+            gameVersion = Gen3Version.EMERALD,
+            inBattle = inBattle,
+            mapValid = mapValid,
+            mapState = mapState
         )
     }
 
@@ -64,33 +70,74 @@ class HudLayoutTest {
     }
 
     @Test
-    fun hitTestsTabsWithAvailabilityAndSelectedFallback() {
-        val state = makeState(selectedTab = 5, hasEnemy = false, partySlots = 1)
-
-        // WILD has no enemy and is not selected -> null
-        val wildCenterX = (HudLayout.tabRects[0].left + HudLayout.tabRects[0].right) / 2f
+    fun hitTestsTabsIncludingMapAndPostBattleWild() {
+        val state = makeState(selectedTab = 5, hasEnemy = false, partySlots = 1, mapValid = false)
         val tabCenterY = (HudLayout.tabRects[0].top + HudLayout.tabRects[0].bottom) / 2f
+
+        val wildCenterX = (HudLayout.tabRects[0].left + HudLayout.tabRects[0].right) / 2f
         assertNull(HudLayout.hitTest(wildCenterX, tabCenterY, state))
 
-        // P1 is populated -> SelectTab(1)
         val p1CenterX = (HudLayout.tabRects[1].left + HudLayout.tabRects[1].right) / 2f
         assertEquals(HudAction.SelectTab(1), HudLayout.hitTest(p1CenterX, tabCenterY, state))
 
-        // P2 is empty and not selected -> null
         val p2CenterX = (HudLayout.tabRects[2].left + HudLayout.tabRects[2].right) / 2f
         assertNull(HudLayout.hitTest(p2CenterX, tabCenterY, state))
 
-        // P5 is empty but currently selected -> SelectTab(5)
         val p5CenterX = (HudLayout.tabRects[5].left + HudLayout.tabRects[5].right) / 2f
         assertEquals(HudAction.SelectTab(5), HudLayout.hitTest(p5CenterX, tabCenterY, state))
 
-        // WILD with active enemy -> SelectTab(0)
-        val battleState = makeState(selectedTab = 1, hasEnemy = true, partySlots = 1)
-        assertEquals(HudAction.SelectTab(0), HudLayout.hitTest(wildCenterX, tabCenterY, battleState))
+        val mapCenterX = (HudLayout.tabRects[HudSessionState.MAP_TAB].left + HudLayout.tabRects[HudSessionState.MAP_TAB].right) / 2f
+        assertNull(HudLayout.hitTest(mapCenterX, tabCenterY, state))
 
-        // WILD already selected in a double battle -> still returns SelectTab(0) so daemon can toggle enemy
-        val doubleBattleState = battleState.copy(selectedTab = 0, enemyCount = 2, selectedEnemyIndex = 0)
-        assertEquals(HudAction.SelectTab(0), HudLayout.hitTest(wildCenterX, tabCenterY, doubleBattleState))
+        // Out-of-battle with valid map and cached last WILD: both MAP and WILD are clickable
+        val postBattleState = makeState(
+            selectedTab = HudSessionState.MAP_TAB,
+            hasEnemy = true,
+            partySlots = 1,
+            mapValid = true,
+            inBattle = false
+        )
+        assertEquals(HudAction.SelectTab(HudSessionState.MAP_TAB), HudLayout.hitTest(mapCenterX, tabCenterY, postBattleState))
+        assertEquals(HudAction.SelectTab(HudSessionState.WILD_TAB), HudLayout.hitTest(wildCenterX, tabCenterY, postBattleState))
+    }
+
+    @Test
+    fun hitTestsEncounterMethodPillsOnlyWhenMapTabSelected() {
+        val methods = listOf(EncounterMethod.WALK, EncounterMethod.SURF, EncounterMethod.SUPER_ROD)
+        val mapState = ResolvedMapMethod(
+            mapGroup = 0,
+            mapNum = 34,
+            mapName = "Route 119",
+            availableMethods = methods,
+            selectedMethod = EncounterMethod.WALK,
+            entries = emptyList(),
+            repelApplicable = true
+        )
+        val pillRects = HudLayout.methodPillRects(methods)
+        val surfRect = pillRects.first { it.first == EncounterMethod.SURF }.second
+        val surfX = (surfRect.left + surfRect.right) / 2f
+        val surfY = (surfRect.top + surfRect.bottom) / 2f
+
+        val mapTabState = makeState(
+            selectedTab = HudSessionState.MAP_TAB,
+            mapValid = true,
+            mapState = mapState
+        )
+        assertEquals(HudAction.SelectEncounterMethod(EncounterMethod.SURF), HudLayout.hitTest(surfX, surfY, mapTabState))
+
+        // On P1 tab, clicking the same coordinates must not trigger method selection
+        val partyTabState = mapTabState.copy(selectedTab = 1)
+        assertNull(HudLayout.hitTest(surfX, surfY, partyTabState))
+
+        // Repel pill hit-test on MAP tab -> CycleRepelMode, null on fishing (repelApplicable=false) and on P1 tab
+        val repelX = (HudLayout.repelPillRect.left + HudLayout.repelPillRect.right) / 2f
+        val repelY = (HudLayout.repelPillRect.top + HudLayout.repelPillRect.bottom) / 2f
+        assertEquals(HudAction.CycleRepelMode, HudLayout.hitTest(repelX, repelY, mapTabState))
+        val fishingState = mapTabState.copy(
+            mapState = mapState.copy(selectedMethod = EncounterMethod.SUPER_ROD, repelApplicable = false)
+        )
+        assertNull(HudLayout.hitTest(repelX, repelY, fishingState))
+        assertNull(HudLayout.hitTest(repelX, repelY, partyTabState))
     }
 
     @Test
@@ -106,10 +153,10 @@ class HudLayoutTest {
             )
         )
         assertEquals(
-            HudAction.ToggleAutoWild,
+            HudAction.ToggleAutoMode,
             HudLayout.hitTest(
-                (HudLayout.autoWildRect.left + HudLayout.autoWildRect.right) / 2f,
-                (HudLayout.autoWildRect.top + HudLayout.autoWildRect.bottom) / 2f,
+                (HudLayout.autoModeRect.left + HudLayout.autoModeRect.right) / 2f,
+                (HudLayout.autoModeRect.top + HudLayout.autoModeRect.bottom) / 2f,
                 state
             )
         )
@@ -130,12 +177,10 @@ class HudLayoutTest {
             )
         )
 
-        // Exactly inside 4px slop on closeRect left edge
         assertEquals(
             HudAction.Close,
             HudLayout.hitTest(HudLayout.closeRect.left - 4f, HudLayout.closeRect.top, state)
         )
-        // Just outside 4px slop on closeRect left edge
         assertNull(
             HudLayout.hitTest(HudLayout.closeRect.left - 4.1f, HudLayout.closeRect.top, state)
         )

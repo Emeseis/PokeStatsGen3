@@ -73,7 +73,9 @@ class Gen3BattleResolverTest {
         battlersCount: Int = 2,
         absentBattlerFlags: Int = 0,
         battlerPartyIndexes: IntArray = intArrayOf(0, 0, 0, 0),
-        battlerPositions: IntArray = intArrayOf(0, 1, 2, 3)
+        battlerPositions: IntArray = intArrayOf(0, 1, 2, 3),
+        inBattleValid: Boolean = false,
+        inBattle: Boolean = false
     ): MemorySnapshot {
         return MemorySnapshot(
             status = "OK",
@@ -91,7 +93,9 @@ class Gen3BattleResolverTest {
             battlersCount = battlersCount,
             absentBattlerFlags = absentBattlerFlags,
             battlerPartyIndexes = battlerPartyIndexes,
-            battlerPositions = battlerPositions
+            battlerPositions = battlerPositions,
+            inBattleValid = inBattleValid,
+            inBattle = inBattle
         )
     }
 
@@ -206,5 +210,60 @@ class Gen3BattleResolverTest {
         assertTrue(resolved.isDoubleBattle)
         assertEquals(277, resolved.leftEnemy?.speciesId)
         assertEquals(283, resolved.rightEnemy?.speciesId)
+    }
+
+    @Test
+    fun retainsLastOpponentForManualInspectionWhenInBattleIsFalse() {
+        val lastWild = buildValidMon(1L, speciesId = 392, level = 4, currentHp = 14)
+        val snap = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to lastWild),
+            battleTypeFlags = 0x9L,
+            battlersCount = 4,
+            inBattleValid = true,
+            inBattle = false
+        )
+        val resolved = Gen3BattleResolver.resolve(snap, isJapanese = false)
+        assertFalse(resolved.inBattle)
+        assertFalse(resolved.isDoubleBattle)
+        assertEquals(392, resolved.leftEnemy?.speciesId)
+        assertNull(resolved.rightEnemy)
+    }
+
+    @Test
+    fun resolvesWildAndTrainerBattleKindsAcrossEmptySingleAndDoubleBattles() {
+        val emptySnap = snapshotWithEnemies(enemyBytes = buildEnemyParty(), inBattleValid = true, inBattle = false)
+        assertEquals(BattleKind.NONE, Gen3BattleResolver.resolve(emptySnap, isJapanese = false).battleKind)
+
+        val wildMon = buildValidMon(1L, speciesId = 290, level = 3, currentHp = 12)
+        val wildSnap = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to wildMon),
+            battleTypeFlags = 0x0L,
+            battlersCount = 2,
+            inBattleValid = true,
+            inBattle = true
+        )
+        assertEquals(BattleKind.WILD, Gen3BattleResolver.resolve(wildSnap, isJapanese = false).battleKind)
+
+        val trainerSingle = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to wildMon),
+            battleTypeFlags = 0x8L, // BATTLE_TYPE_TRAINER
+            battlersCount = 2,
+            inBattleValid = true,
+            inBattle = true
+        )
+        assertEquals(BattleKind.TRAINER, Gen3BattleResolver.resolve(trainerSingle, isJapanese = false).battleKind)
+
+        val foeRight = buildValidMon(2L, speciesId = 286, level = 5, currentHp = 18)
+        val trainerDouble = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to wildMon, 1 to foeRight),
+            battleTypeFlags = 0x9L, // BATTLE_TYPE_DOUBLE | BATTLE_TYPE_TRAINER
+            battlersCount = 4,
+            battlerPartyIndexes = intArrayOf(0, 0, 1, 1),
+            inBattleValid = true,
+            inBattle = true
+        )
+        val resolvedDouble = Gen3BattleResolver.resolve(trainerDouble, isJapanese = false)
+        assertTrue(resolvedDouble.isDoubleBattle)
+        assertEquals(BattleKind.TRAINER, resolvedDouble.battleKind)
     }
 }

@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import java.util.Locale
 
 object HudCanvasRenderer {
     const val WIDTH = HudLayout.WIDTH
@@ -27,11 +28,17 @@ object HudCanvasRenderer {
     private const val COLOR_AMBER = 0xFFFFB74D.toInt()
     private const val COLOR_SHINY_BG = 0xFF2A220F.toInt()
     private const val COLOR_AUTO_ON_BG = 0xFF183229.toInt()
+    private const val COLOR_CLOSE_BG = 0xFF331820.toInt()
+    private const val COLOR_FOE = 0xFFFF7043.toInt()
+    private const val COLOR_FOE_MUTED = 0xFFB24C2D.toInt()
     private const val COLOR_GAME_EMERALD = 0xFF10B981.toInt()
     private const val COLOR_GAME_RUBY = 0xFFEF4444.toInt()
     private const val COLOR_GAME_SAPPHIRE = 0xFF3B82F6.toInt()
     private const val COLOR_GAME_FIRERED = 0xFFFF7043.toInt()
     private const val COLOR_GAME_LEAFGREEN = 0xFFA3E635.toInt()
+    private const val COLOR_MAP_TEAL = 0xFF2DD4BF.toInt()
+    private const val COLOR_AMBER_MUTED = 0xFFB47B2B.toInt()
+    private const val COLOR_BAR_TRACK = 0xFF1F2B47.toInt()
 
     // Multiplier text colors calibrated for dark card surfaces
     private const val COLOR_MULT_4X = 0xFFA3E635.toInt()
@@ -40,7 +47,7 @@ object HudCanvasRenderer {
     private const val COLOR_MULT_QUARTER = 0xFFDC2626.toInt()
     private const val COLOR_MULT_ZERO = 0xFF94A3B8.toInt()
 
-    private val TAB_LABELS = arrayOf("WILD", "P1", "P2", "P3", "P4", "P5", "P6")
+    private val TAB_LABELS = arrayOf("WILD", "P1", "P2", "P3", "P4", "P5", "P6", "MAP")
     private val STAT_LABELS = arrayOf("HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed")
 
     private val TYPE_COLORS = intArrayOf(
@@ -73,8 +80,11 @@ object HudCanvasRenderer {
     private val statsCardRect = HudLayout.statsCardRect.toRectF()
     private val typeDefenseCardRect = HudLayout.typeDefenseCardRect.toRectF()
     private val typeDefenseBodyRect = HudLayout.typeDefenseBodyRect.toRectF()
+    private val mapCardRect = HudLayout.mapCardRect.toRectF()
+    private val mapBodyRect = HudLayout.mapBodyRect.toRectF()
+    private val repelPillRect = HudLayout.repelPillRect.toRectF()
 
-    private val autoWildRect = HudLayout.autoWildRect.toRectF()
+    private val autoModeRect = HudLayout.autoModeRect.toRectF()
     private val brightnessRect = HudLayout.brightnessRect.toRectF()
     private val sleepRect = HudLayout.sleepRect.toRectF()
 
@@ -118,43 +128,79 @@ object HudCanvasRenderer {
         for (i in TAB_LABELS.indices) {
             val rect = tabRects[i]
             val selected = (i == state.selectedTab)
-            val mon = if (i == 0) state.enemy else state.party.getOrNull(i - 1)
-            val available = mon != null
+            val mon = when (i) {
+                HudSessionState.WILD_TAB -> state.enemy
+                HudSessionState.MAP_TAB -> null
+                else -> state.party.getOrNull(i - 1)
+            }
+            val available = when (i) {
+                HudSessionState.WILD_TAB -> state.enemy != null
+                HudSessionState.MAP_TAB -> state.mapValid
+                else -> mon != null
+            }
 
             var bg = COLOR_CARD
             var border = COLOR_BORDER
             var fg = COLOR_TEXT_MUTED
-            if (i == 0) {
-                val isWildShiny = state.anyEnemyShiny || (mon?.isShiny == true)
-                when {
-                    selected && isWildShiny -> {
-                        bg = COLOR_GOLD; border = COLOR_GOLD; fg = COLOR_DARK_TEXT
-                    }
-                    selected -> {
-                        bg = COLOR_AMBER; border = COLOR_AMBER; fg = COLOR_DARK_TEXT
-                    }
-                    isWildShiny -> {
-                        bg = COLOR_CARD; border = COLOR_GOLD; fg = COLOR_GOLD
-                    }
-                    mon != null -> {
-                        bg = COLOR_CARD; border = COLOR_AMBER; fg = COLOR_AMBER
+            when (i) {
+                HudSessionState.WILD_TAB -> {
+                    val isWildShiny = state.anyEnemyShiny || (mon?.isShiny == true)
+                    val isTrainer = state.battleKind == BattleKind.TRAINER
+                    val tabAccent = if (isTrainer) COLOR_FOE else COLOR_AMBER
+                    val tabMuted = if (isTrainer) COLOR_FOE_MUTED else COLOR_AMBER_MUTED
+                    when {
+                        selected && isWildShiny -> {
+                            bg = COLOR_GOLD; border = COLOR_GOLD; fg = COLOR_DARK_TEXT
+                        }
+                        selected -> {
+                            bg = tabAccent; border = tabAccent; fg = COLOR_DARK_TEXT
+                        }
+                        isWildShiny -> {
+                            bg = COLOR_CARD; border = COLOR_GOLD; fg = COLOR_GOLD
+                        }
+                        mon != null && state.inBattle -> {
+                            bg = COLOR_CARD; border = tabAccent; fg = tabAccent
+                        }
+                        mon != null -> {
+                            bg = COLOR_CARD; border = tabMuted; fg = tabAccent
+                        }
                     }
                 }
-            } else {
-                when {
-                    selected -> {
-                        bg = COLOR_ACCENT; border = COLOR_ACCENT; fg = COLOR_BG
+                HudSessionState.MAP_TAB -> {
+                    when {
+                        selected -> {
+                            bg = COLOR_MAP_TEAL; border = COLOR_MAP_TEAL; fg = COLOR_DARK_TEXT
+                        }
+                        available -> {
+                            bg = COLOR_CARD; border = COLOR_MAP_TEAL; fg = COLOR_MAP_TEAL
+                        }
                     }
-                    available -> {
-                        bg = COLOR_CARD; border = COLOR_BORDER; fg = COLOR_TEXT_PRIMARY
+                }
+                else -> {
+                    when {
+                        selected -> {
+                            bg = COLOR_ACCENT; border = COLOR_ACCENT; fg = COLOR_BG
+                        }
+                        available -> {
+                            bg = COLOR_CARD; border = COLOR_BORDER; fg = COLOR_TEXT_PRIMARY
+                        }
                     }
                 }
             }
 
             val alpha = if (available || selected) 255 else 90
             drawPill(canvas, rect, 8f, bg, border, alpha)
-            val tabLabel = if (i == 0 && state.enemyCount > 1) {
-                "W ${state.selectedEnemyIndex + 1}/${state.enemyCount}"
+            val tabLabel = if (i == HudSessionState.WILD_TAB) {
+                if (state.enemyCount > 1 && state.inBattle) {
+                    val prefix = if (state.battleKind == BattleKind.TRAINER) "F" else "W"
+                    "$prefix ${state.selectedEnemyIndex + 1}/${state.enemyCount}"
+                } else {
+                    when (state.battleKind) {
+                        BattleKind.TRAINER -> "FOE"
+                        BattleKind.WILD -> "WILD"
+                        BattleKind.NONE -> "NONE"
+                    }
+                }
             } else {
                 TAB_LABELS[i]
             }
@@ -162,14 +208,48 @@ object HudCanvasRenderer {
         }
 
         val gameColor = resolveGameColor(state.gameVersion, state.gameShortName)
-        drawPill(canvas, gameBadgeRect, 8f, COLOR_CARD, gameColor, 255)
-        drawCenteredText(canvas, state.gameShortName, gameBadgeRect, gameColor, 12f, sansBoldTypeface, 255)
+        drawGameTitleIndicator(canvas, state.gameShortName, gameColor)
 
-        drawPill(canvas, closeRect, 8f, COLOR_CARD, COLOR_RED_SOFT, 255)
+        drawPill(canvas, closeRect, 8f, COLOR_CLOSE_BG, COLOR_RED_SOFT, 255)
         drawCenteredText(canvas, "\u00D7", closeRect, COLOR_RED_SOFT, 18f, sansBoldTypeface, 255)
 
+        if (state.selectedTab == HudSessionState.MAP_TAB) {
+            drawMapHeaderCard(canvas, state)
+            drawMapEncountersCard(canvas, state)
+        } else {
+            drawPokemonBody(canvas, state)
+        }
+
+        // 4. Footer buttons
+        val autoLabel = if (state.autoModeEnabled) "Auto: ON" else "Auto: OFF"
+        drawPill(
+            canvas,
+            autoModeRect,
+            8f,
+            if (state.autoModeEnabled) COLOR_AUTO_ON_BG else COLOR_CARD,
+            if (state.autoModeEnabled) COLOR_GREEN else COLOR_BORDER,
+            255
+        )
+        drawCenteredText(
+            canvas,
+            autoLabel,
+            autoModeRect,
+            if (state.autoModeEnabled) COLOR_GREEN else COLOR_TEXT_SECONDARY,
+            12f,
+            sansBoldTypeface,
+            255
+        )
+
+        drawPill(canvas, brightnessRect, 8f, COLOR_CARD, COLOR_ACCENT, 255)
+        drawCenteredText(canvas, "Brightness: ${state.activeBrightnessMode.label}", brightnessRect, COLOR_ACCENT, 12f, sansBoldTypeface, 255)
+
+        drawPill(canvas, sleepRect, 8f, COLOR_CARD, COLOR_BORDER, 255)
+        drawCenteredText(canvas, "Turn Off Screen", sleepRect, COLOR_TEXT_SECONDARY, 12f, sansBoldTypeface, 255)
+    }
+
+    private fun drawPokemonBody(canvas: Canvas, state: OverlayUiState) {
         // 2. Active Pokemon Header Card
-        val activeMon = if (state.selectedTab == 0) state.enemy else state.party.getOrNull(state.selectedTab - 1)
+        val activeMon = if (state.selectedTab == HudSessionState.WILD_TAB) state.enemy else state.party.getOrNull(state.selectedTab - 1)
         val shiny = activeMon?.isShiny == true
         drawPill(
             canvas,
@@ -183,14 +263,14 @@ object HudCanvasRenderer {
         if (activeMon == null) {
             val hasParty = state.party.any { it != null }
             val msg = when {
-                state.selectedTab == 0 -> "No active battle"
-                !hasParty -> "No Pokémon in Party"
+                state.selectedTab == HudSessionState.WILD_TAB -> "No active battle"
+                !hasParty -> "No Pok\u00E9mon in Party"
                 else -> "Empty slot"
             }
-            val subMsg = if (state.selectedTab != 0 && !hasParty) {
-                "Waiting for first Pokémon..."
+            val subMsg = if (state.selectedTab != HudSessionState.WILD_TAB && !hasParty) {
+                "Waiting for first Pok\u00E9mon..."
             } else {
-                "Waiting for valid Pokémon..."
+                "Waiting for valid Pok\u00E9mon..."
             }
             drawText(canvas, msg, 24f, 84f, COLOR_TEXT_PRIMARY, 17f, sansBoldTypeface, Paint.Align.LEFT)
             drawText(canvas, subMsg, 24f, 110f, COLOR_TEXT_MUTED, 12f, monoTypeface, Paint.Align.LEFT)
@@ -228,6 +308,7 @@ object HudCanvasRenderer {
             drawHeaderTypes(canvas, types, activeMon.isEgg, 24f + titleWidth + 10f, 82f)
 
             val meta = "PID: %s  HPwr: %s (%d)  TID: %05d  SID: %05d".format(
+                Locale.US,
                 activeMon.pidHex,
                 activeMon.hiddenPower.type,
                 activeMon.hiddenPower.power,
@@ -249,33 +330,433 @@ object HudCanvasRenderer {
         // 3. Stats Table Card (Left) + Type Defenses Card (Right)
         drawStatsCard(canvas, activeMon)
         drawTypeDefensesCard(canvas, activeMon)
-
-        // 4. Footer buttons
-        val autoLabel = if (state.autoWildEnabled) "Auto-Wild: ON" else "Auto-Wild: OFF"
-        drawPill(
-            canvas,
-            autoWildRect,
-            8f,
-            if (state.autoWildEnabled) COLOR_AUTO_ON_BG else COLOR_CARD,
-            if (state.autoWildEnabled) COLOR_GREEN else COLOR_BORDER,
-            255
-        )
-        drawCenteredText(
-            canvas,
-            autoLabel,
-            autoWildRect,
-            if (state.autoWildEnabled) COLOR_GREEN else COLOR_TEXT_SECONDARY,
-            12f,
-            sansBoldTypeface,
-            255
-        )
-
-        drawPill(canvas, brightnessRect, 8f, COLOR_CARD, COLOR_ACCENT, 255)
-        drawCenteredText(canvas, "Brightness: ${state.activeBrightnessMode.label}", brightnessRect, COLOR_ACCENT, 12f, sansBoldTypeface, 255)
-
-        drawPill(canvas, sleepRect, 8f, COLOR_CARD, COLOR_BORDER, 255)
-        drawCenteredText(canvas, "Turn Off Screen", sleepRect, COLOR_TEXT_SECONDARY, 12f, sansBoldTypeface, 255)
     }
+
+    private fun drawMapHeaderCard(canvas: Canvas, state: OverlayUiState) {
+        drawPill(canvas, headerRect, 10f, COLOR_CARD, COLOR_BORDER, 255)
+        val mapState = state.mapState
+        if (!state.mapValid || mapState == null) {
+            drawText(canvas, "OVERWORLD MAP", 24f, 84f, COLOR_TEXT_PRIMARY, 17f, sansBoldTypeface, Paint.Align.LEFT)
+            drawText(canvas, "Waiting for valid map coordinates...", 24f, 110f, COLOR_TEXT_MUTED, 12f, monoTypeface, Paint.Align.LEFT)
+            return
+        }
+
+        val rightLimitX = drawMapHeaderBadges(canvas, state, mapState)
+
+        val title = mapState.mapName.uppercase()
+        var titleSize = 17f
+        textPaint.typeface = sansBoldTypeface
+        textPaint.textSize = titleSize
+        val maxWidth = (rightLimitX - 12f) - 24f
+        while (titleSize > 12f && textPaint.measureText(title) > maxWidth) {
+            titleSize -= 1f
+            textPaint.textSize = titleSize
+        }
+        drawText(canvas, title, 24f, 82f, COLOR_TEXT_PRIMARY, titleSize, sansBoldTypeface, Paint.Align.LEFT)
+
+        val methods = mapState.availableMethods
+        if (methods.isEmpty()) {
+            drawText(canvas, "Safe area \u2014 no wild encounters", 24f, 110f, COLOR_TEXT_MUTED, 12f, monoTypeface, Paint.Align.LEFT)
+        } else {
+            for ((method, rect) in HudLayout.methodPillRects(methods)) {
+                val selected = method == mapState.selectedMethod
+                val rectF = rect.toRectF()
+                drawPill(
+                    canvas,
+                    rectF,
+                    6f,
+                    if (selected) COLOR_MAP_TEAL else COLOR_ROW_ODD,
+                    if (selected) COLOR_MAP_TEAL else COLOR_BORDER,
+                    255
+                )
+                drawCenteredText(
+                    canvas,
+                    method.shortLabel,
+                    rectF,
+                    if (selected) COLOR_DARK_TEXT else COLOR_TEXT_SECONDARY,
+                    11f,
+                    sansBoldTypeface,
+                    255
+                )
+            }
+            drawRepelPill(canvas, mapState)
+        }
+    }
+
+    private fun drawMapHeaderBadges(canvas: Canvas, state: OverlayUiState, mapState: ResolvedMapMethod): Float {
+        if (state.inBattle) {
+            val tag = "IN BATTLE"
+            val tagColor = if (state.battleKind == BattleKind.TRAINER) COLOR_FOE else COLOR_AMBER
+            textPaint.typeface = monoBoldTypeface
+            textPaint.textSize = 11f
+            val w = textPaint.measureText(tag)
+            drawText(canvas, tag, 616f, 81f, tagColor, 11f, monoBoldTypeface, Paint.Align.RIGHT)
+            return 616f - w
+        }
+        val badges = mapState.activeBadges
+        if (badges.isEmpty()) {
+            val tag = "MAP ${mapState.mapGroup}:${mapState.mapNum}"
+            textPaint.typeface = monoBoldTypeface
+            textPaint.textSize = 11f
+            val w = textPaint.measureText(tag)
+            drawText(canvas, tag, 616f, 81f, COLOR_TEXT_MUTED, 11f, monoBoldTypeface, Paint.Align.RIGHT)
+            return 616f - w
+        }
+
+        var rightX = 620f
+        textPaint.typeface = sansBoldTypeface
+        textPaint.textSize = 10f
+        for (badge in badges.asReversed()) {
+            val pillW = textPaint.measureText(badge) + 14f
+            val rect = RectF(rightX - pillW, 64f, rightX, 85f)
+            val isHighlight = badge.startsWith("\u2605") || badge == "SWARM!"
+            val bg = if (isHighlight) COLOR_SHINY_BG else COLOR_ROW_ODD
+            val border = when {
+                isHighlight -> COLOR_GOLD
+                badge == "WHITE FLUTE" -> COLOR_TEXT_PRIMARY
+                badge == "BLACK FLUTE" -> COLOR_TEXT_MUTED
+                badge == "CLEANSE TAG" -> COLOR_AMBER
+                else -> COLOR_CYAN
+            }
+            drawPill(canvas, rect, 6f, bg, border, 255)
+            drawCenteredText(canvas, badge, rect, border, 10f, sansBoldTypeface, 255)
+            rightX -= (pillW + 6f)
+        }
+        return rightX
+    }
+
+    private fun drawRepelPill(canvas: Canvas, mapState: ResolvedMapMethod) {
+        if (!mapState.repelApplicable) {
+            drawPill(canvas, repelPillRect, 6f, COLOR_CARD, COLOR_BORDER, 140)
+            drawCenteredText(canvas, "Repel: N/A", repelPillRect, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, 140)
+            return
+        }
+
+        val (bg, border, fg, label) = when {
+            mapState.repelMode == RepelMode.AUTO && mapState.repelSteps > 0 ->
+                Quad(COLOR_AUTO_ON_BG, COLOR_GREEN, COLOR_GREEN, "Repel: ${mapState.repelSteps}")
+            mapState.repelMode == RepelMode.AUTO ->
+                Quad(COLOR_ROW_ODD, COLOR_BORDER, COLOR_TEXT_SECONDARY, "Repel: AUTO")
+            mapState.repelMode == RepelMode.PREVIEW -> {
+                val lvTxt = mapState.repelLevel?.toString() ?: "-"
+                Quad(COLOR_SHINY_BG, COLOR_AMBER, COLOR_AMBER, "Repel: PREV $lvTxt")
+            }
+            else ->
+                Quad(COLOR_CARD, COLOR_BORDER, COLOR_TEXT_MUTED, "Repel: OFF")
+        }
+        drawPill(canvas, repelPillRect, 6f, bg, border, 255)
+        drawCenteredText(canvas, label, repelPillRect, fg, 10.5f, sansBoldTypeface, 255)
+    }
+
+    private fun drawMapEncountersCard(canvas: Canvas, state: OverlayUiState) {
+        drawPill(canvas, mapCardRect, 10f, COLOR_CARD, COLOR_BORDER, 255)
+        val mapState = state.mapState
+        if (!state.mapValid || mapState == null) {
+            drawCenteredText(canvas, "Waiting for map data...", mapBodyRect, COLOR_TEXT_MUTED, 13f, sansTypeface, 255)
+            return
+        }
+
+        val entries = mapState.entries
+        if (mapState.allBlockedByRepel) {
+            val lvStr = mapState.repelLevel?.toString() ?: "?"
+            drawCenteredText(
+                canvas,
+                "Repel Lv $lvStr blocks all encounters here",
+                RectF(mapBodyRect.left, mapBodyRect.top, mapBodyRect.right, mapBodyRect.centerY() + 12f),
+                COLOR_AMBER,
+                14f,
+                sansBoldTypeface,
+                255
+            )
+            drawCenteredText(
+                canvas,
+                "Tap Repel pill above to switch to OFF",
+                RectF(mapBodyRect.left, mapBodyRect.centerY(), mapBodyRect.right, mapBodyRect.bottom),
+                COLOR_TEXT_MUTED,
+                11.5f,
+                sansTypeface,
+                255
+            )
+            drawMapCardFooter(canvas, mapState)
+            return
+        }
+
+        if (entries.isEmpty()) {
+            drawCenteredText(canvas, "No wild encounters in this area", mapBodyRect, COLOR_TEXT_MUTED, 14f, sansTypeface, 255)
+            fillPaint.color = COLOR_BORDER
+            canvas.drawRect(20f, 373f, 620f, 374.5f, fillPaint)
+            val note = mapState.specialNote ?: "Move to a route, cave, or water tile"
+            drawText(canvas, note, 24f, 398f, COLOR_TEXT_MUTED, 11f, sansTypeface, Paint.Align.LEFT)
+            return
+        }
+
+        if (entries.size <= 7) {
+            drawSingleColumnEncounters(canvas, entries, mapState.dexValid)
+        } else {
+            drawCompactTwoColumnEncounters(canvas, entries, mapState.dexValid)
+        }
+
+        drawMapCardFooter(canvas, mapState)
+    }
+
+    private fun drawMapCardFooter(canvas: Canvas, mapState: ResolvedMapMethod) {
+        fillPaint.color = COLOR_BORDER
+        canvas.drawRect(20f, 373f, 620f, 374.5f, fillPaint)
+
+        val totalBaseY = 398f
+        val leftText = when {
+            mapState.specialNote != null -> "\u2605 ${mapState.specialNote}"
+            mapState.modifierSummary != null -> mapState.modifierSummary
+            else -> "${mapState.entries.size} species \u00B7 ${mapState.selectedMethod?.label.orEmpty()}"
+        }
+        val leftColor = when {
+            mapState.feebasRadar?.isFacingFeebasTile == true -> COLOR_GREEN
+            mapState.specialNote != null -> COLOR_GOLD
+            mapState.modifierSummary != null -> COLOR_CYAN
+            else -> COLOR_TEXT_MUTED
+        }
+
+        val dexSuffix = if (mapState.dexValid && mapState.dexTotalCount > 0) {
+            " \u00B7 Dex ${mapState.caughtCount}/${mapState.dexTotalCount}"
+        } else {
+            ""
+        }
+        val rightText: String
+        val rightColor: Int
+        when {
+            mapState.blockedSpeciesCount > 0 || mapState.effectivePassRatePercent < 99.9 -> {
+                val blockedSuffix = if (mapState.blockedSpeciesCount > 0) " (-${mapState.blockedSpeciesCount})" else ""
+                rightText = "Eff: ${formatPercent(mapState.effectivePassRatePercent)}$blockedSuffix$dexSuffix"
+                rightColor = if (mapState.effectivePassRatePercent < 50.0 || mapState.allBlockedByRepel) COLOR_AMBER else COLOR_CYAN
+            }
+            kotlin.math.abs(mapState.encounterRateMultiplier - 1.0) > 0.01 -> {
+                rightText = if (dexSuffix.isNotEmpty()) {
+                    "Enc ${formatRateMultiplier(mapState.encounterRateMultiplier)}$dexSuffix"
+                } else {
+                    "Enc Rate: ${formatRateMultiplier(mapState.encounterRateMultiplier)}"
+                }
+                rightColor = if (mapState.encounterRateMultiplier > 1.0) COLOR_GREEN else COLOR_RED_SOFT
+            }
+            mapState.dexValid && mapState.dexTotalCount > 0 -> {
+                rightText = "Dex: ${mapState.caughtCount}/${mapState.dexTotalCount}"
+                rightColor = if (mapState.caughtCount == mapState.dexTotalCount) COLOR_GREEN else COLOR_CYAN
+            }
+            mapState.modifierSummary != null -> {
+                rightText = "${mapState.entries.size} species"
+                rightColor = COLOR_TEXT_MUTED
+            }
+            else -> {
+                rightText = "Base encounter rates"
+                rightColor = COLOR_TEXT_MUTED
+            }
+        }
+
+        drawText(canvas, rightText, 616f, totalBaseY, rightColor, 11f, monoBoldTypeface, Paint.Align.RIGHT)
+        textPaint.typeface = monoBoldTypeface
+        textPaint.textSize = 11f
+        val rightWidth = textPaint.measureText(rightText)
+        val maxLeftWidth = (616f - rightWidth - 14f) - 24f
+        var leftSize = 11f
+        textPaint.typeface = sansTypeface
+        textPaint.textSize = leftSize
+        while (leftSize > 9f && textPaint.measureText(leftText) > maxLeftWidth) {
+            leftSize -= 0.5f
+            textPaint.textSize = leftSize
+        }
+        drawText(canvas, leftText, 24f, totalBaseY, leftColor, leftSize, sansTypeface, Paint.Align.LEFT)
+    }
+
+    private fun drawSingleColumnEncounters(canvas: Canvas, entries: List<ResolvedEncounterEntry>, dexValid: Boolean) {
+        val colName = if (dexValid) 38f else 24f
+        val colTypes = 198f
+        val colLv = 334f
+        val colEv = 356f
+        val colRate = 524f
+        val barLeft = 536f
+        val barRight = 616f
+
+        drawText(canvas, "POK\u00C9MON", colName, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "TYPES", colTypes, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "LV", colLv, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "EV YIELD", colEv, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "RATE", colRate, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.RIGHT)
+
+        fillPaint.color = COLOR_BORDER
+        canvas.drawRect(20f, 168f, 620f, 169.5f, fillPaint)
+
+        val rowHeight = (200f / entries.size).coerceAtMost(33f)
+        val rowStartY = 172f
+
+        for ((i, entry) in entries.withIndex()) {
+            val top = rowStartY + i * rowHeight
+            val bottom = top + rowHeight
+            fillPaint.color = if (i % 2 == 0) COLOR_ROW_EVEN else COLOR_ROW_ODD
+            canvas.drawRect(18f, top, 622f, bottom, fillPaint)
+
+            val rateColor = resolveDeltaColor(entry.deltaSign, defaultColor = COLOR_TEXT_PRIMARY)
+            val barColor = resolveDeltaColor(entry.deltaSign, defaultColor = COLOR_MAP_TEAL)
+
+            val baseline = top + (rowHeight + 10f) / 2f
+            if (dexValid) {
+                drawPokeballStatusIcon(canvas, entry.dexStatus, 28f, top + rowHeight / 2f, 4.3f)
+            }
+            drawText(canvas, entry.speciesName, colName, baseline, COLOR_TEXT_PRIMARY, 13f, sansBoldTypeface, Paint.Align.LEFT)
+            drawCompactTypes(canvas, entry.primaryType, entry.secondaryType, colTypes, baseline, 11.5f)
+            drawText(canvas, formatLevelRange(entry.minLevel, entry.maxLevel), colLv, baseline, COLOR_CYAN, 12.5f, monoBoldTypeface, Paint.Align.RIGHT)
+            drawText(canvas, entry.evYield, colEv, baseline, COLOR_TEXT_SECONDARY, 11.5f, monoTypeface, Paint.Align.LEFT)
+            drawText(canvas, formatPercent(entry.effectivePercent), colRate, baseline, rateColor, 13f, monoBoldTypeface, Paint.Align.RIGHT)
+
+            drawRateBar(canvas, barLeft, top + (rowHeight - 8f) / 2f, barRight, top + (rowHeight + 8f) / 2f, entry.effectivePercent, barColor)
+        }
+    }
+
+    private fun drawCompactTwoColumnEncounters(canvas: Canvas, entries: List<ResolvedEncounterEntry>, dexValid: Boolean) {
+        val leftNameX = if (dexValid) 35f else 22f
+        val leftTypeX = if (dexValid) 146f else 142f
+        val rightNameX = if (dexValid) 345f else 332f
+        val rightTypeX = if (dexValid) 456f else 452f
+
+        drawText(canvas, "POK\u00C9MON", leftNameX, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "LV", 228f, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "RATE", 308f, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
+
+        drawText(canvas, "POK\u00C9MON", rightNameX, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "LV", 538f, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "RATE", 616f, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
+
+        fillPaint.color = COLOR_BORDER
+        canvas.drawRect(20f, 168f, 620f, 169.5f, fillPaint)
+        canvas.drawRect(319.5f, 144f, 321f, 370f, fillPaint)
+
+        val rows = ((entries.size + 1) / 2).coerceIn(1, 6)
+        val rowHeight = (200f / rows).coerceAtMost(33f)
+        val rowStartY = 172f
+
+        for (r in 0 until rows) {
+            val top = rowStartY + r * rowHeight
+            val bottom = top + rowHeight
+            fillPaint.color = if (r % 2 == 0) COLOR_ROW_EVEN else COLOR_ROW_ODD
+            canvas.drawRect(18f, top, 316f, bottom, fillPaint)
+            canvas.drawRect(324f, top, 622f, bottom, fillPaint)
+            val baseline = top + (rowHeight + 9f) / 2f
+            val centerY = top + rowHeight / 2f
+
+            entries.getOrNull(r)?.let { left ->
+                if (dexValid) drawPokeballStatusIcon(canvas, left.dexStatus, 26f, centerY, 3.8f)
+                drawCompactCell(canvas, left, leftNameX, leftTypeX, 228f, 308f, baseline)
+            }
+            entries.getOrNull(r + rows)?.let { right ->
+                if (dexValid) drawPokeballStatusIcon(canvas, right.dexStatus, 336f, centerY, 3.8f)
+                drawCompactCell(canvas, right, rightNameX, rightTypeX, 538f, 616f, baseline)
+            }
+        }
+    }
+
+    private fun drawPokeballStatusIcon(
+        canvas: Canvas,
+        status: DexStatus,
+        cx: Float,
+        cy: Float,
+        radius: Float
+    ) {
+        when (status) {
+            DexStatus.CAUGHT -> {
+                val ballRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+                fillPaint.color = 0xFFEF5350.toInt()
+                canvas.drawArc(ballRect, 180f, 180f, true, fillPaint)
+                fillPaint.color = COLOR_TEXT_PRIMARY
+                canvas.drawArc(ballRect, 0f, 180f, true, fillPaint)
+                fillPaint.color = COLOR_BG
+                canvas.drawRect(cx - radius, cy - 0.8f, cx + radius, cy + 0.8f, fillPaint)
+                canvas.drawCircle(cx, cy, radius * 0.42f, fillPaint)
+                fillPaint.color = COLOR_TEXT_PRIMARY
+                canvas.drawCircle(cx, cy, radius * 0.24f, fillPaint)
+                val prevStroke = strokePaint.strokeWidth
+                strokePaint.strokeWidth = 0.9f
+                strokePaint.color = COLOR_BG
+                canvas.drawCircle(cx, cy, radius, strokePaint)
+                strokePaint.strokeWidth = prevStroke
+            }
+            DexStatus.SEEN -> {
+                val prevStroke = strokePaint.strokeWidth
+                strokePaint.strokeWidth = 1.1f
+                strokePaint.color = COLOR_TEXT_MUTED
+                canvas.drawCircle(cx, cy, radius, strokePaint)
+                canvas.drawLine(cx - radius, cy, cx - radius * 0.35f, cy, strokePaint)
+                canvas.drawLine(cx + radius * 0.35f, cy, cx + radius, cy, strokePaint)
+                canvas.drawCircle(cx, cy, radius * 0.32f, strokePaint)
+                strokePaint.strokeWidth = prevStroke
+            }
+            DexStatus.UNSEEN -> {
+                fillPaint.color = COLOR_BORDER
+                canvas.drawCircle(cx, cy, radius * 0.42f, fillPaint)
+            }
+            DexStatus.UNKNOWN -> Unit
+        }
+    }
+
+    private fun drawCompactCell(
+        canvas: Canvas,
+        entry: ResolvedEncounterEntry,
+        nameX: Float,
+        typeX: Float,
+        lvRightX: Float,
+        rateRightX: Float,
+        baseline: Float
+    ) {
+        val rateColor = resolveDeltaColor(entry.deltaSign, defaultColor = COLOR_TEXT_PRIMARY)
+        drawText(canvas, entry.speciesName, nameX, baseline, COLOR_TEXT_PRIMARY, 11.5f, sansBoldTypeface, Paint.Align.LEFT)
+        drawCompactTypes(canvas, entry.primaryType, entry.secondaryType, typeX, baseline, 10f)
+        drawText(canvas, formatLevelRange(entry.minLevel, entry.maxLevel), lvRightX, baseline, COLOR_CYAN, 11f, monoBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, formatPercent(entry.effectivePercent), rateRightX, baseline, rateColor, 11.5f, monoBoldTypeface, Paint.Align.RIGHT)
+    }
+
+    private fun drawCompactTypes(
+        canvas: Canvas,
+        primary: PokemonType?,
+        secondary: PokemonType?,
+        startX: Float,
+        baseline: Float,
+        sizeSp: Float
+    ) {
+        if (primary == null) return
+        drawText(canvas, primary.shortCode, startX, baseline, TYPE_COLORS[primary.ordinal], sizeSp, monoBoldTypeface, Paint.Align.LEFT)
+        if (secondary != null) {
+            val x = startX + textPaint.measureText(primary.shortCode) + 3f
+            drawText(canvas, "/", x, baseline, COLOR_TEXT_MUTED, sizeSp, monoTypeface, Paint.Align.LEFT)
+            val x2 = x + textPaint.measureText("/") + 3f
+            drawText(canvas, secondary.shortCode, x2, baseline, TYPE_COLORS[secondary.ordinal], sizeSp, monoBoldTypeface, Paint.Align.LEFT)
+        }
+    }
+
+    private fun drawRateBar(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, percent: Double, fillColor: Int) {
+        fillPaint.color = COLOR_BAR_TRACK
+        canvas.drawRoundRect(left, top, right, bottom, 4f, 4f, fillPaint)
+        val frac = (percent / 100.0).coerceIn(0.0, 1.0).toFloat()
+        if (frac > 0f) {
+            val fillRight = (left + (right - left) * frac).coerceAtLeast(left + 4f)
+            fillPaint.color = fillColor
+            canvas.drawRoundRect(left, top, fillRight, bottom, 4f, 4f, fillPaint)
+        }
+    }
+
+    private fun resolveDeltaColor(deltaSign: Int, defaultColor: Int): Int {
+        return when {
+            deltaSign > 0 -> COLOR_GREEN
+            deltaSign < 0 -> COLOR_RED_SOFT
+            else -> defaultColor
+        }
+    }
+
+    internal fun formatRateMultiplier(mult: Double): String = HudFormatting.formatRateMultiplier(mult)
+
+    private data class Quad(val bg: Int, val border: Int, val fg: Int, val label: String)
+
+    private fun formatLevelRange(minLv: Int, maxLv: Int): String {
+        return if (minLv == maxLv) "Lv $minLv" else "$minLv-$maxLv"
+    }
+
+    internal fun formatPercent(percent: Double): String = HudFormatting.formatPercent(percent)
 
     fun hitTest(x: Float, y: Float, state: OverlayUiState): HudAction? = HudLayout.hitTest(x, y, state)
 
@@ -651,6 +1132,24 @@ object HudCanvasRenderer {
                 else -> COLOR_ACCENT
             }
         }
+    }
+
+    private fun drawGameTitleIndicator(canvas: Canvas, gameName: String, gameColor: Int) {
+        textPaint.typeface = sansBoldTypeface
+        textPaint.textSize = 13f
+        val dotRadius = 3.2f
+        val gap = 6f
+        val textWidth = textPaint.measureText(gameName)
+        val totalWidth = dotRadius * 2f + gap + textWidth
+        val startX = gameBadgeRect.centerX() - totalWidth / 2f
+        val centerY = gameBadgeRect.centerY()
+
+        fillPaint.color = gameColor
+        canvas.drawCircle(startX + dotRadius, centerY, dotRadius, fillPaint)
+
+        val fm = textPaint.fontMetrics
+        val baseline = centerY - (fm.ascent + fm.descent) / 2f
+        drawText(canvas, gameName, startX + dotRadius * 2f + gap, baseline, gameColor, 13f, sansBoldTypeface, Paint.Align.LEFT)
     }
 
     private fun drawPill(canvas: Canvas, rect: RectF, radius: Float, fill: Int, stroke: Int, alpha: Int) {

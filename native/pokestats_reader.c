@@ -62,28 +62,106 @@ typedef struct {
     uint32_t seed0;
     uint32_t battle_type_flags;
     uint32_t battlers_count;
+    uint32_t saveblock1_addr;
+    uint8_t saveblock1_is_ptr;
+    uint32_t in_battle_addr;
+    uint32_t repel_var_offset;
+    uint32_t player_avatar_addr;
+    uint32_t object_events_addr;
+    uint32_t special_var_item_addr;
+    uint32_t flute_flag_offset;
+    uint32_t saveblock2_addr;
+    uint8_t saveblock2_is_ptr;
+    uint32_t roamer_offset;
+    uint32_t roamer_loc_addr;
+    uint32_t outbreak_offset;
+    uint32_t feebas_seed_offset;
 } Gen3Layout;
 
+typedef struct {
+    uint32_t sb1_addr;
+    uint8_t sb1_is_ptr;
+    uint32_t in_battle_addr;
+    uint32_t repel_var_offset;
+    uint32_t player_avatar_addr;
+    uint32_t object_events_addr;
+    uint32_t special_var_item_addr;
+    uint32_t flute_flag_offset;
+    uint32_t sb2_addr;
+    uint8_t sb2_is_ptr;
+    uint32_t roamer_offset;
+    uint32_t roamer_loc_addr;
+    uint32_t outbreak_offset;
+    uint32_t feebas_seed_offset;
+} OverworldQuery;
+
+typedef struct {
+    bool map_valid;
+    uint8_t map_group;
+    uint8_t map_num;
+    bool in_battle_valid;
+    bool in_battle;
+    uint16_t repel_steps;
+    int16_t player_x;
+    int16_t player_y;
+    bool avatar_valid;
+    uint8_t avatar_flags;
+    uint8_t player_gfx_id;
+    uint8_t player_facing;
+    uint16_t special_item_id;
+    uint8_t flute_byte;
+    bool dex_valid;
+    uint8_t dex_owned[52];
+    uint8_t dex_seen[52];
+    bool roamer_active;
+    uint16_t roamer_species;
+    uint8_t roamer_level;
+    uint8_t roamer_map_group;
+    uint8_t roamer_map_num;
+    bool outbreak_active;
+    uint16_t outbreak_species;
+    uint8_t outbreak_level;
+    uint8_t outbreak_prob;
+    uint8_t outbreak_map_group;
+    uint8_t outbreak_map_num;
+    bool feebas_seed_valid;
+    uint16_t feebas_seed;
+} OverworldState;
+
 static const Gen3Layout LAYOUT_EMERALD_US = {
-    "Emerald (USA/EU)", 0x020244ECU, 0x020244E9U, 0x02024744U, 0x03005D80U, 0x02020000U, 0x02022FECU, 0x0202406CU
+    "Emerald (USA/EU)", 0x020244ECU, 0x020244E9U, 0x02024744U, 0x03005D80U, 0x02020000U, 0x02022FECU, 0x0202406CU,
+    0x03005D8CU, 1U, 0x030026F9U, 0x13DEU, 0x02037590U, 0x02037350U, 0x0203CE7CU, 0x1385U,
+    0x03005D90U, 1U, 0x31DCU, 0x0203BC86U, 0x2B90U, 0x2E6AU
 };
 static const Gen3Layout LAYOUT_FRLG_US = {
-    "FireRed/LeafGreen (USA/EU)", 0x02024284U, 0x02024029U, 0x0202402CU, 0x03004F50U, 0x02020000U, 0x02022B4CU, 0x02023BCCU
+    "FireRed/LeafGreen (USA/EU)", 0x02024284U, 0x02024029U, 0x0202402CU, 0x03004F50U, 0x02020000U, 0x02022B4CU, 0x02023BCCU,
+    0x03005008U, 1U, 0x03003529U, 0x1040U, 0x02037078U, 0x02036E38U, 0x0203AD30U, 0x0FE0U,
+    0x0300500CU, 1U, 0x30D0U, 0x0203F3AEU, 0U, 0U
 };
 static const Gen3Layout LAYOUT_RS_US = {
-    "Ruby/Sapphire (USA)", 0x03004360U, 0x03004350U, 0x030045C0U, 0x03004818U, 0x02020000U, 0x020239F8U, 0x02024A68U
+    "Ruby/Sapphire (USA)", 0x03004360U, 0x03004350U, 0x030045C0U, 0x03004818U, 0x02020000U, 0x020239F8U, 0x02024A68U,
+    0x02025734U, 0U, 0x03001BADU, 0x1380U, 0x0202E858U, 0x030048A0U, 0x0203855EU, 0x1329U,
+    0x02024EA4U, 0U, 0x3144U, 0x02039302U, 0x2AFCU, 0x2DD6U
 };
 static const Gen3Layout LAYOUT_RS_EU = {
-    "Ruby/Sapphire (EU)", 0x03004370U, 0x03004360U, 0x030045D0U, 0x03004828U, 0x02020000U, 0x020239F8U, 0x02024A68U
+    "Ruby/Sapphire (EU)", 0x03004370U, 0x03004360U, 0x030045D0U, 0x03004828U, 0x02020000U, 0x020239F8U, 0x02024A68U,
+    0x02025734U, 0U, 0x03001BADU, 0x1380U, 0x0202E858U, 0x030048B0U, 0x0203855EU, 0x1329U,
+    0x02024EA4U, 0U, 0x3144U, 0x02039302U, 0x2AFCU, 0x2DD6U
 };
 static const Gen3Layout LAYOUT_EMERALD_JP = {
-    "Emerald (JP)", 0x02024190U, 0x0202418DU, 0x020243E8U, 0x03005AE0U, 0x02020000U, 0x02022C90U, 0x02023D10U
+    "Emerald (JP)", 0x02024190U, 0x0202418DU, 0x020243E8U, 0x03005AE0U, 0x02020000U, 0x02022C90U, 0x02023D10U,
+    0x03005AECU, 1U, 0U, 0x13DEU, 0U, 0U, 0U, 0x1385U,
+    0x03005AF0U, 1U, 0x31DCU, 0U, 0x2B90U, 0x2E6AU
 };
 static const Gen3Layout LAYOUT_RS_JP = {
-    "Ruby/Sapphire (JP)", 0x03004290U, 0x03004280U, 0x030044F0U, 0x03004748U, 0x02020000U, 0x02023758U, 0x020247C8U
+    "Ruby/Sapphire (JP)", 0x03004290U, 0x03004280U, 0x030044F0U, 0x03004748U, 0x02020000U, 0x02023758U, 0x020247C8U,
+    0x02025494U, 0U, 0U, 0x1380U, 0U, 0U, 0U, 0x1329U,
+    0x02024C04U, 0U, 0x3144U, 0U, 0x2AFCU, 0x2DD6U
 };
 static const Gen3Layout LAYOUT_FRLG_JP = {
-    "FireRed/LeafGreen (JP)", 0x020241E4U, 0x02023F89U, 0x02023F8CU, 0x03005040U, 0x02020000U, 0x02022AACU, 0x02023B2CU
+    "FireRed/LeafGreen (JP)", 0x020241E4U, 0x02023F89U, 0x02023F8CU, 0x03005040U, 0x02020000U, 0x02022AACU, 0x02023B2CU,
+    0U, 1U, 0U, 0x1040U, 0U, 0U, 0U, 0x0FE0U,
+    0U, 1U, 0U, 0U, 0U, 0U
 };
 
 static uint16_t read_le16(const uint8_t *p) {
@@ -525,6 +603,155 @@ static const Gen3Layout *select_layout(const char *game_code) {
     return &LAYOUT_EMERALD_US;
 }
 
+static void read_overworld_state(const ReaderCtx *ctx,
+                                 const OverworldQuery *q,
+                                 OverworldState *out) {
+    memset(out, 0, sizeof(*out));
+
+    if (q->in_battle_addr != 0) {
+        uint8_t b = 0;
+        if (read_gba_mem(ctx, q->in_battle_addr, &b, 1)) {
+            out->in_battle_valid = true;
+            out->in_battle = ((b & 0x02U) != 0U);
+        }
+    }
+
+    if (q->player_avatar_addr != 0) {
+        uint8_t av[6] = {0};
+        if (read_gba_mem(ctx, q->player_avatar_addr, av, sizeof(av))) {
+            out->avatar_valid = true;
+            out->avatar_flags = av[0];
+            uint8_t obj_id = av[5];
+            if (q->object_events_addr != 0 && obj_id < 16U) {
+                uint8_t obj[0x20] = {0};
+                if (read_gba_mem(ctx, q->object_events_addr + ((uint32_t)obj_id * 0x24U), obj, sizeof(obj))) {
+                    out->player_gfx_id = obj[5];
+                    out->player_facing = obj[0x18] & 0x0FU;
+                }
+            }
+        }
+    }
+
+    if (q->special_var_item_addr != 0) {
+        uint8_t item_buf[2] = {0};
+        if (read_gba_mem(ctx, q->special_var_item_addr, item_buf, sizeof(item_buf))) {
+            out->special_item_id = read_le16(item_buf);
+        }
+    }
+
+    if (q->sb2_addr != 0) {
+        uint32_t sb2_base = q->sb2_addr;
+        if (q->sb2_is_ptr != 0) {
+            uint8_t ptr_buf[4] = {0};
+            if (!read_gba_mem(ctx, q->sb2_addr, ptr_buf, sizeof(ptr_buf))) {
+                sb2_base = 0;
+            } else {
+                sb2_base = read_le32(ptr_buf);
+            }
+        }
+        if (sb2_base >= EWRAM_GBA_BASE && sb2_base <= (EWRAM_GBA_BASE + EWRAM_SIZE - 0x100U)) {
+            if (read_gba_mem(ctx, sb2_base + 0x28U, out->dex_owned, sizeof(out->dex_owned)) &&
+                read_gba_mem(ctx, sb2_base + 0x5CU, out->dex_seen, sizeof(out->dex_seen))) {
+                out->dex_valid = true;
+            }
+        }
+    }
+
+    if (q->sb1_addr != 0) {
+        uint32_t sb1_base = q->sb1_addr;
+        if (q->sb1_is_ptr != 0) {
+            uint8_t ptr_buf[4] = {0};
+            if (!read_gba_mem(ctx, q->sb1_addr, ptr_buf, sizeof(ptr_buf))) {
+                return;
+            }
+            sb1_base = read_le32(ptr_buf);
+        }
+        if (sb1_base < EWRAM_GBA_BASE || sb1_base > (EWRAM_GBA_BASE + EWRAM_SIZE - 0x100U)) {
+            return;
+        }
+        uint8_t loc_buf[8] = {0};
+        if (read_gba_mem(ctx, sb1_base, loc_buf, sizeof(loc_buf))) {
+            uint8_t mg = loc_buf[4];
+            uint8_t mn = loc_buf[5];
+            if (mg < 64U && mn < 128U) {
+                out->map_valid = true;
+                out->map_group = mg;
+                out->map_num = mn;
+                out->player_x = (int16_t)read_le16(loc_buf + 0);
+                out->player_y = (int16_t)read_le16(loc_buf + 2);
+            }
+        }
+        if (q->repel_var_offset != 0) {
+            uint8_t repel_buf[2] = {0};
+            if (read_gba_mem(ctx, sb1_base + q->repel_var_offset, repel_buf, sizeof(repel_buf))) {
+                out->repel_steps = read_le16(repel_buf);
+            }
+        }
+        if (q->flute_flag_offset != 0) {
+            uint8_t fb = 0;
+            if (read_gba_mem(ctx, sb1_base + q->flute_flag_offset, &fb, 1)) {
+                out->flute_byte = fb;
+            }
+        }
+        if (q->roamer_offset != 0 && q->roamer_loc_addr != 0) {
+            uint8_t roamer_buf[20] = {0};
+            uint8_t rloc_buf[2] = {0};
+            if (read_gba_mem(ctx, sb1_base + q->roamer_offset, roamer_buf, sizeof(roamer_buf)) &&
+                read_gba_mem(ctx, q->roamer_loc_addr, rloc_buf, sizeof(rloc_buf))) {
+                if (roamer_buf[0x13] != 0U) {
+                    out->roamer_active = true;
+                    out->roamer_species = read_le16(roamer_buf + 0x08);
+                    out->roamer_level = roamer_buf[0x0C];
+                    out->roamer_map_group = rloc_buf[0];
+                    out->roamer_map_num = rloc_buf[1];
+                }
+            }
+        }
+        if (q->outbreak_offset != 0) {
+            uint8_t ob_buf[20] = {0};
+            if (read_gba_mem(ctx, sb1_base + q->outbreak_offset, ob_buf, sizeof(ob_buf))) {
+                uint16_t sp = read_le16(ob_buf + 0x00);
+                uint8_t prob = ob_buf[0x11];
+                if (sp != 0U && prob != 0U) {
+                    out->outbreak_active = true;
+                    out->outbreak_species = sp;
+                    out->outbreak_map_num = ob_buf[0x02];
+                    out->outbreak_map_group = ob_buf[0x03];
+                    out->outbreak_level = ob_buf[0x04];
+                    out->outbreak_prob = prob;
+                }
+            }
+        }
+        if (q->feebas_seed_offset != 0) {
+            uint8_t fb_seed[2] = {0};
+            if (read_gba_mem(ctx, sb1_base + q->feebas_seed_offset, fb_seed, sizeof(fb_seed))) {
+                out->feebas_seed_valid = true;
+                out->feebas_seed = read_le16(fb_seed);
+            }
+        }
+    }
+}
+
+static OverworldQuery query_from_layout(const Gen3Layout *layout) {
+    OverworldQuery q = {
+        .sb1_addr = layout->saveblock1_addr,
+        .sb1_is_ptr = layout->saveblock1_is_ptr,
+        .in_battle_addr = layout->in_battle_addr,
+        .repel_var_offset = layout->repel_var_offset,
+        .player_avatar_addr = layout->player_avatar_addr,
+        .object_events_addr = layout->object_events_addr,
+        .special_var_item_addr = layout->special_var_item_addr,
+        .flute_flag_offset = layout->flute_flag_offset,
+        .sb2_addr = layout->saveblock2_addr,
+        .sb2_is_ptr = layout->saveblock2_is_ptr,
+        .roamer_offset = layout->roamer_offset,
+        .roamer_loc_addr = layout->roamer_loc_addr,
+        .outbreak_offset = layout->outbreak_offset,
+        .feebas_seed_offset = layout->feebas_seed_offset
+    };
+    return q;
+}
+
 static bool verify_gen3_mon_checksum(const uint8_t *mon,
                                      uint32_t *pid_out,
                                      uint32_t *otid_out,
@@ -663,8 +890,29 @@ static int run_probe(ReaderCtx *ctx) {
     uint32_t seed = read_le32(seed_buf);
     uint32_t battle_type_flags = read_le32(bflags_buf);
     uint8_t battlers_count = bhdr_buf[0];
+
+    OverworldQuery q = query_from_layout(layout);
+    OverworldState ow;
+    read_overworld_state(ctx, &q, &ow);
+
     printf("INITIAL_SEED=0x%04X (addr=0x%08X)\n", seed0, layout->seed0);
     printf("CURRENT_SEED=0x%08X (addr=0x%08X)\n", seed, layout->seed);
+    printf("MAP_VALID=%d MAP_GROUP=%u MAP_NUM=%u PLAYER_POS=%d,%d FACING=%u\n",
+           ow.map_valid ? 1 : 0, (unsigned)ow.map_group, (unsigned)ow.map_num,
+           (int)ow.player_x, (int)ow.player_y, (unsigned)ow.player_facing);
+    printf("IN_BATTLE_VALID=%d IN_BATTLE=%d REPEL_STEPS=%u FLUTE_BYTE=0x%02X\n",
+           ow.in_battle_valid ? 1 : 0, ow.in_battle ? 1 : 0,
+           (unsigned)ow.repel_steps, (unsigned)ow.flute_byte);
+    printf("AVATAR_VALID=%d AVATAR_FLAGS=0x%02X PLAYER_GFX_ID=%u SPECIAL_ITEM_ID=%u\n",
+           ow.avatar_valid ? 1 : 0, (unsigned)ow.avatar_flags,
+           (unsigned)ow.player_gfx_id, (unsigned)ow.special_item_id);
+    printf("DEX_VALID=%d ROAMER=%d(sp=%u lv=%u map=%u:%u) OUTBREAK=%d(sp=%u prob=%u map=%u:%u) FEEBAS_SEED=%d(0x%04X)\n",
+           ow.dex_valid ? 1 : 0,
+           ow.roamer_active ? 1 : 0, (unsigned)ow.roamer_species, (unsigned)ow.roamer_level,
+           (unsigned)ow.roamer_map_group, (unsigned)ow.roamer_map_num,
+           ow.outbreak_active ? 1 : 0, (unsigned)ow.outbreak_species, (unsigned)ow.outbreak_prob,
+           (unsigned)ow.outbreak_map_group, (unsigned)ow.outbreak_map_num,
+           ow.feebas_seed_valid ? 1 : 0, (unsigned)ow.feebas_seed);
     printf("BATTLE_TYPE_FLAGS=0x%08X (addr=0x%08X)\n", battle_type_flags, layout->battle_type_flags);
     printf("BATTLERS_COUNT=%u (addr=0x%08X)\n", (unsigned)battlers_count, layout->battlers_count);
     printf("BATTLER_PARTY_INDEXES=%u,%u,%u,%u\n",
@@ -734,7 +982,8 @@ static int print_snapshot_json(ReaderCtx *ctx,
                                uint32_t seed_addr,
                                uint32_t seed0_addr,
                                uint32_t battle_type_flags_addr,
-                               uint32_t battlers_count_addr) {
+                               uint32_t battlers_count_addr,
+                               const OverworldQuery *q) {
     if (!ensure_connected(ctx)) {
         const char *st = (ctx->pid <= 0) ? "NO_PROCESS" :
                          (ctx->gpsp_base == 0) ? "NO_CORE" : "OPEN_MEM_FAILED";
@@ -790,6 +1039,9 @@ static int print_snapshot_json(ReaderCtx *ctx,
     char game_code[5] = {0};
     resolve_rom_info(ctx, rom_path, sizeof(rom_path), game_code);
 
+    OverworldState ow;
+    read_overworld_state(ctx, q, &ow);
+
     printf("{\"status\":\"OK\",\"pid\":%d,\"gpspBase\":\"0x%" PRIx64 "\",\"gpspSize\":%" PRIu64 ",",
            (int)ctx->pid, ctx->gpsp_base, ctx->gpsp_size);
     printf("\"romPath\":");
@@ -803,6 +1055,42 @@ static int print_snapshot_json(ReaderCtx *ctx,
     printf(",\"battlerPartyIndexes\":\"%u,%u,%u,%u\",\"battlerPositions\":\"%u,%u,%u,%u\"",
            (unsigned)bpi[0], (unsigned)bpi[1], (unsigned)bpi[2], (unsigned)bpi[3],
            (unsigned)bpos[0], (unsigned)bpos[1], (unsigned)bpos[2], (unsigned)bpos[3]);
+    printf(",\"mapValid\":%s,\"mapGroup\":%u,\"mapNum\":%u,\"inBattleValid\":%s,\"inBattle\":%s,\"repelSteps\":%u",
+           ow.map_valid ? "true" : "false",
+           (unsigned)ow.map_group,
+           (unsigned)ow.map_num,
+           ow.in_battle_valid ? "true" : "false",
+           ow.in_battle ? "true" : "false",
+           (unsigned)ow.repel_steps);
+    printf(",\"playerX\":%d,\"playerY\":%d,\"avatarValid\":%s,\"avatarFlags\":%u,\"playerGfxId\":%u,\"playerFacing\":%u,\"specialItemId\":%u,\"fluteByte\":%u",
+           (int)ow.player_x,
+           (int)ow.player_y,
+           ow.avatar_valid ? "true" : "false",
+           (unsigned)ow.avatar_flags,
+           (unsigned)ow.player_gfx_id,
+           (unsigned)ow.player_facing,
+           (unsigned)ow.special_item_id,
+           (unsigned)ow.flute_byte);
+    printf(",\"dexValid\":%s,\"dexOwnedHex\":\"", ow.dex_valid ? "true" : "false");
+    if (ow.dex_valid) print_hex(stdout, ow.dex_owned, sizeof(ow.dex_owned));
+    printf("\",\"dexSeenHex\":\"");
+    if (ow.dex_valid) print_hex(stdout, ow.dex_seen, sizeof(ow.dex_seen));
+    printf("\",\"roamerActive\":%s,\"roamerSpecies\":%u,\"roamerLevel\":%u,\"roamerMapGroup\":%u,\"roamerMapNum\":%u",
+           ow.roamer_active ? "true" : "false",
+           (unsigned)ow.roamer_species,
+           (unsigned)ow.roamer_level,
+           (unsigned)ow.roamer_map_group,
+           (unsigned)ow.roamer_map_num);
+    printf(",\"outbreakActive\":%s,\"outbreakSpecies\":%u,\"outbreakLevel\":%u,\"outbreakProb\":%u,\"outbreakMapGroup\":%u,\"outbreakMapNum\":%u",
+           ow.outbreak_active ? "true" : "false",
+           (unsigned)ow.outbreak_species,
+           (unsigned)ow.outbreak_level,
+           (unsigned)ow.outbreak_prob,
+           (unsigned)ow.outbreak_map_group,
+           (unsigned)ow.outbreak_map_num);
+    printf(",\"feebasSeedValid\":%s,\"feebasSeed\":%u",
+           ow.feebas_seed_valid ? "true" : "false",
+           (unsigned)ow.feebas_seed);
     printf(",\"partyHex\":\"");
     print_hex(stdout, party_buf, sizeof(party_buf));
     printf("\",\"enemyHex\":\"");
@@ -870,12 +1158,25 @@ static int run_daemon(ReaderCtx *ctx) {
         } else if (strncmp(line, "SNAP ", 5) == 0) {
             uint32_t party = 0, pcount = 0, enemy = 0, seed = 0, seed0 = 0;
             uint32_t bflags = 0, bcount = 0;
-            int n = sscanf(line + 5, "%x %x %x %x %x %x %x",
-                           &party, &pcount, &enemy, &seed, &seed0, &bflags, &bcount);
-            if (n == 7) {
-                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, bflags, bcount);
+            OverworldQuery q;
+            memset(&q, 0, sizeof(q));
+            unsigned sb1_is_ptr = 0, sb2_is_ptr = 0;
+            int n = sscanf(line + 5, "%x %x %x %x %x %x %x %x %u %x %x %x %x %x %x %x %u %x %x %x %x",
+                           &party, &pcount, &enemy, &seed, &seed0, &bflags, &bcount,
+                           &q.sb1_addr, &sb1_is_ptr, &q.in_battle_addr, &q.repel_var_offset,
+                           &q.player_avatar_addr, &q.object_events_addr, &q.special_var_item_addr, &q.flute_flag_offset,
+                           &q.sb2_addr, &sb2_is_ptr, &q.roamer_offset, &q.roamer_loc_addr,
+                           &q.outbreak_offset, &q.feebas_seed_offset);
+            q.sb1_is_ptr = sb1_is_ptr ? 1U : 0U;
+            q.sb2_is_ptr = sb2_is_ptr ? 1U : 0U;
+            if (n == 21 || n == 15 || n == 14 || n == 11) {
+                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, bflags, bcount, &q);
+            } else if (n == 7) {
+                memset(&q, 0, sizeof(q));
+                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, bflags, bcount, &q);
             } else if (n == 5) {
-                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, 0, 0);
+                memset(&q, 0, sizeof(q));
+                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, 0, 0, &q);
             } else {
                 printf("{\"status\":\"BAD_ARGS\"}\n");
             }
@@ -1098,7 +1399,9 @@ int main(int argc, char **argv) {
             uint32_t seed0 = (uint32_t)strtoul(argv[6], NULL, 16);
             uint32_t bflags = (argc == 9) ? (uint32_t)strtoul(argv[7], NULL, 16) : 0;
             uint32_t bcount = (argc == 9) ? (uint32_t)strtoul(argv[8], NULL, 16) : 0;
-            rc = print_snapshot_json(&ctx, party, pcount, enemy, seed, seed0, bflags, bcount);
+            OverworldQuery q;
+            memset(&q, 0, sizeof(q));
+            rc = print_snapshot_json(&ctx, party, pcount, enemy, seed, seed0, bflags, bcount, &q);
         }
     } else if (strcmp(argv[1], "--daemon") == 0) {
         rc = run_daemon(&ctx);

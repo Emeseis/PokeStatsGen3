@@ -21,7 +21,21 @@ data class Gen3GameConfig(
     val battleTypeFlagsAddr: Int,
     val battlersCountAddr: Int,
     val isJapanese: Boolean = false,
-    val version: Gen3Version = Gen3Version.UNKNOWN
+    val version: Gen3Version = Gen3Version.UNKNOWN,
+    val saveBlock1Addr: Int = 0,
+    val saveBlock1IsPtr: Boolean = false,
+    val inBattleAddr: Int = 0,
+    val repelVarOffset: Int = 0,
+    val playerAvatarAddr: Int = 0,
+    val objectEventsAddr: Int = 0,
+    val specialVarItemIdAddr: Int = 0,
+    val fluteFlagOffset: Int = 0,
+    val saveBlock2Addr: Int = 0,
+    val saveBlock2IsPtr: Boolean = false,
+    val roamerOffset: Int = 0,
+    val roamerLocAddr: Int = 0,
+    val outbreakOffset: Int = 0,
+    val feebasSeedOffset: Int = 0
 )
 
 object Gen3Games {
@@ -36,7 +50,21 @@ object Gen3Games {
         seed0Addr = 0x02020000,
         battleTypeFlagsAddr = 0x02022FEC,
         battlersCountAddr = 0x0202406C,
-        version = Gen3Version.EMERALD
+        version = Gen3Version.EMERALD,
+        saveBlock1Addr = 0x03005D8C,
+        saveBlock1IsPtr = true,
+        inBattleAddr = 0x030026F9,
+        repelVarOffset = 0x13DE,
+        playerAvatarAddr = 0x02037590,
+        objectEventsAddr = 0x02037350,
+        specialVarItemIdAddr = 0x0203CE7C,
+        fluteFlagOffset = 0x1385,
+        saveBlock2Addr = 0x03005D90,
+        saveBlock2IsPtr = true,
+        roamerOffset = 0x31DC,
+        roamerLocAddr = 0x0203BC86,
+        outbreakOffset = 0x2B90,
+        feebasSeedOffset = 0x2E6A
     )
 
     private val FRLG_US_LAYOUT = Gen3GameConfig(
@@ -49,7 +77,19 @@ object Gen3Games {
         seedAddr = 0x03004F50,
         seed0Addr = 0x02020000,
         battleTypeFlagsAddr = 0x02022B4C,
-        battlersCountAddr = 0x02023BCC
+        battlersCountAddr = 0x02023BCC,
+        saveBlock1Addr = 0x03005008,
+        saveBlock1IsPtr = true,
+        inBattleAddr = 0x03003529,
+        repelVarOffset = 0x1040,
+        playerAvatarAddr = 0x02037078,
+        objectEventsAddr = 0x02036E38,
+        specialVarItemIdAddr = 0x0203AD30,
+        fluteFlagOffset = 0x0FE0,
+        saveBlock2Addr = 0x0300500C,
+        saveBlock2IsPtr = true,
+        roamerOffset = 0x30D0,
+        roamerLocAddr = 0x0203F3AE
     )
 
     private val RS_US_LAYOUT = Gen3GameConfig(
@@ -62,7 +102,21 @@ object Gen3Games {
         seedAddr = 0x03004818,
         seed0Addr = 0x02020000,
         battleTypeFlagsAddr = 0x020239F8,
-        battlersCountAddr = 0x02024A68
+        battlersCountAddr = 0x02024A68,
+        saveBlock1Addr = 0x02025734,
+        saveBlock1IsPtr = false,
+        inBattleAddr = 0x03001BAD,
+        repelVarOffset = 0x1380,
+        playerAvatarAddr = 0x0202E858,
+        objectEventsAddr = 0x030048A0,
+        specialVarItemIdAddr = 0x0203855E,
+        fluteFlagOffset = 0x1329,
+        saveBlock2Addr = 0x02024EA4,
+        saveBlock2IsPtr = false,
+        roamerOffset = 0x3144,
+        roamerLocAddr = 0x02039302,
+        outbreakOffset = 0x2AFC,
+        feebasSeedOffset = 0x2DD6
     )
 
     private val RS_EU_LAYOUT = Gen3GameConfig(
@@ -75,7 +129,21 @@ object Gen3Games {
         seedAddr = 0x03004828,
         seed0Addr = 0x02020000,
         battleTypeFlagsAddr = 0x020239F8,
-        battlersCountAddr = 0x02024A68
+        battlersCountAddr = 0x02024A68,
+        saveBlock1Addr = 0x02025734,
+        saveBlock1IsPtr = false,
+        inBattleAddr = 0x03001BAD,
+        repelVarOffset = 0x1380,
+        playerAvatarAddr = 0x0202E858,
+        objectEventsAddr = 0x030048B0,
+        specialVarItemIdAddr = 0x0203855E,
+        fluteFlagOffset = 0x1329,
+        saveBlock2Addr = 0x02024EA4,
+        saveBlock2IsPtr = false,
+        roamerOffset = 0x3144,
+        roamerLocAddr = 0x02039302,
+        outbreakOffset = 0x2AFC,
+        feebasSeedOffset = 0x2DD6
     )
 
     private val EMERALD_JP_LAYOUT = Gen3GameConfig(
@@ -90,7 +158,17 @@ object Gen3Games {
         battleTypeFlagsAddr = 0x02022C90,
         battlersCountAddr = 0x02023D10,
         isJapanese = true,
-        version = Gen3Version.EMERALD
+        version = Gen3Version.EMERALD,
+        saveBlock1Addr = 0x03005AEC,
+        saveBlock1IsPtr = true,
+        inBattleAddr = 0,
+        repelVarOffset = 0x13DE,
+        fluteFlagOffset = 0x1385,
+        saveBlock2Addr = 0x03005AF0,
+        saveBlock2IsPtr = true,
+        roamerOffset = 0x31DC,
+        outbreakOffset = 0x2B90,
+        feebasSeedOffset = 0x2E6A
     )
 
     private val RS_JP_LAYOUT = Gen3GameConfig(
@@ -104,7 +182,17 @@ object Gen3Games {
         seed0Addr = 0x02020000,
         battleTypeFlagsAddr = 0x02023758,
         battlersCountAddr = 0x020247C8,
-        isJapanese = true
+        isJapanese = true,
+        saveBlock1Addr = 0x02025494,
+        saveBlock1IsPtr = false,
+        inBattleAddr = 0,
+        repelVarOffset = 0x1380,
+        fluteFlagOffset = 0x1329,
+        saveBlock2Addr = 0x02024C04,
+        saveBlock2IsPtr = false,
+        roamerOffset = 0x3144,
+        outbreakOffset = 0x2AFC,
+        feebasSeedOffset = 0x2DD6
     )
 
     private val FRLG_JP_LAYOUT = Gen3GameConfig(
@@ -118,7 +206,12 @@ object Gen3Games {
         seed0Addr = 0x02020000,
         battleTypeFlagsAddr = 0x02022AAC,
         battlersCountAddr = 0x02023B2C,
-        isJapanese = true
+        isJapanese = true,
+        saveBlock1Addr = 0,
+        saveBlock1IsPtr = true,
+        inBattleAddr = 0,
+        repelVarOffset = 0x1040,
+        fluteFlagOffset = 0x0FE0
     )
 
     val uniqueLayouts: List<Gen3GameConfig> = listOf(

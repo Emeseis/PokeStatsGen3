@@ -239,6 +239,24 @@ class Gen3DecoderTest {
         assertEquals(2, snap600.absentBattlerFlags)
         assertTrue(snap600.battlerPartyIndexes.contentEquals(intArrayOf(0, 1, 2, 3)))
         assertTrue(snap600.battlerPositions.contentEquals(intArrayOf(0, 1, 2, 3)))
+        assertFalse(snap600.mapValid)
+        assertFalse(snap600.inBattleValid)
+
+        val overworldSnap = MemoryReader.parseSnapshotJson(
+            "{\"status\":\"OK\",\"pid\":1,\"gpspBase\":\"0x1000\",\"gpspSize\":706128," +
+                "\"romPath\":\"/roms/Emerald.gba\",\"gameCode\":\"BPEE\"," +
+                "\"partyCount\":1,\"seed0\":0,\"seed\":99," +
+                "\"mapValid\":true,\"mapGroup\":0,\"mapNum\":34," +
+                "\"inBattleValid\":true,\"inBattle\":false,\"repelSteps\":120," +
+                "\"partyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE) + "\"," +
+                "\"enemyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE) + "\"}"
+        )!!
+        assertTrue(overworldSnap.mapValid)
+        assertEquals(0, overworldSnap.mapGroup)
+        assertEquals(34, overworldSnap.mapNum)
+        assertTrue(overworldSnap.inBattleValid)
+        assertFalse(overworldSnap.inBattle)
+        assertEquals(120, overworldSnap.repelSteps)
 
         val truncatedEnemy = MemoryReader.parseSnapshotJson(
             "{\"status\":\"OK\",\"pid\":1,\"gpspBase\":\"0x1000\",\"gpspSize\":706128," +
@@ -260,5 +278,78 @@ class Gen3DecoderTest {
         assertTrue(probe!!.isReady)
         assertEquals(5569, probe.pid)
         assertEquals("BPEE", probe.gameCode)
+    }
+
+    @Test
+    fun parsesAndDecodesOverworldActivityForEmeraldAndFrlg() {
+        val emeraldFishJson =
+            "{\"status\":\"OK\",\"pid\":1,\"gpspBase\":\"0x1000\",\"gpspSize\":706128," +
+                "\"romPath\":\"/roms/Emerald.gba\",\"gameCode\":\"BPEE\"," +
+                "\"partyCount\":1,\"seed0\":0,\"seed\":0," +
+                "\"mapValid\":true,\"mapGroup\":0,\"mapNum\":25," +
+                "\"playerX\":14,\"playerY\":22,\"avatarValid\":true,\"avatarFlags\":8,\"playerGfxId\":137,\"specialItemId\":264,\"fluteByte\":32," +
+                "\"partyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE) + "\"," +
+                "\"enemyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE) + "\"}"
+        val emSnap = MemoryReader.parseSnapshotJson(emeraldFishJson)!!
+        assertEquals(14, emSnap.playerX)
+        assertEquals(22, emSnap.playerY)
+        assertEquals(32, emSnap.fluteByte)
+        assertTrue(emSnap.avatarValid)
+        val emAct = OverworldActivity.fromSnapshot(emSnap, Gen3Version.EMERALD)
+        assertTrue(emAct.valid)
+        assertTrue(emAct.isSurfing)
+        assertTrue(emAct.isFishing)
+        assertEquals(EncounterMethod.SUPER_ROD, emAct.fishingRod)
+
+        val frlgGoodRodSnap = emSnap.copy(avatarFlags = 0, playerGfxId = 11, specialItemId = 263)
+        val frAct = OverworldActivity.fromSnapshot(frlgGoodRodSnap, Gen3Version.FIRERED)
+        assertFalse(frAct.isSurfing)
+        assertTrue(frAct.isFishing)
+        assertEquals(EncounterMethod.GOOD_ROD, frAct.fishingRod)
+
+        val frlgWalkSnap = emSnap.copy(avatarFlags = 0, playerGfxId = 0, specialItemId = 263)
+        val walkAct = OverworldActivity.fromSnapshot(frlgWalkSnap, Gen3Version.FIRERED)
+        assertFalse(walkAct.isSurfing)
+        assertFalse(walkAct.isFishing)
+        assertNull(walkAct.fishingRod)
+    }
+
+    @Test
+    fun parsesPhase5OverworldFieldsFromJson() {
+        val ownedHex = "01" + "00".repeat(51)
+        val seenHex = "03" + "00".repeat(51)
+        val json =
+            "{\"status\":\"OK\",\"pid\":1,\"gpspBase\":\"0x1000\",\"gpspSize\":706128," +
+                "\"romPath\":\"/roms/Emerald.gba\",\"gameCode\":\"BPEE\"," +
+                "\"partyCount\":1,\"seed0\":0,\"seed\":0," +
+                "\"mapValid\":true,\"mapGroup\":0,\"mapNum\":34," +
+                "\"playerX\":10,\"playerY\":20,\"playerFacing\":4," +
+                "\"dexValid\":true,\"dexOwnedHex\":\"$ownedHex\",\"dexSeenHex\":\"$seenHex\"," +
+                "\"roamerActive\":true,\"roamerSpecies\":407,\"roamerLevel\":40,\"roamerMapGroup\":0,\"roamerMapNum\":34," +
+                "\"outbreakActive\":true,\"outbreakSpecies\":309,\"outbreakLevel\":18,\"outbreakProb\":50,\"outbreakMapGroup\":0,\"outbreakMapNum\":17," +
+                "\"feebasSeedValid\":true,\"feebasSeed\":12345," +
+                "\"partyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE) + "\"," +
+                "\"enemyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE) + "\"}"
+        val snap = MemoryReader.parseSnapshotJson(json)!!
+        assertTrue(snap.isOk)
+        assertEquals(4, snap.playerFacing)
+        assertTrue(snap.dexValid)
+        assertEquals(52, snap.dexOwned.size)
+        assertEquals(52, snap.dexSeen.size)
+        assertEquals(0x01, snap.dexOwned[0].toInt() and 0xFF)
+        assertEquals(0x03, snap.dexSeen[0].toInt() and 0xFF)
+        assertTrue(snap.roamerActive)
+        assertEquals(407, snap.roamerSpecies)
+        assertEquals(40, snap.roamerLevel)
+        assertEquals(0, snap.roamerMapGroup)
+        assertEquals(34, snap.roamerMapNum)
+        assertTrue(snap.outbreakActive)
+        assertEquals(309, snap.outbreakSpecies)
+        assertEquals(18, snap.outbreakLevel)
+        assertEquals(50, snap.outbreakProb)
+        assertEquals(0, snap.outbreakMapGroup)
+        assertEquals(17, snap.outbreakMapNum)
+        assertTrue(snap.feebasSeedValid)
+        assertEquals(12345, snap.feebasSeed)
     }
 }

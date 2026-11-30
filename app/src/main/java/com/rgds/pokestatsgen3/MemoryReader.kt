@@ -38,7 +38,37 @@ data class MemorySnapshot(
     val battlersCount: Int = 0,
     val absentBattlerFlags: Int = 0,
     val battlerPartyIndexes: IntArray = intArrayOf(0, 0, 0, 0),
-    val battlerPositions: IntArray = intArrayOf(0, 1, 2, 3)
+    val battlerPositions: IntArray = intArrayOf(0, 1, 2, 3),
+    val mapValid: Boolean = false,
+    val mapGroup: Int = -1,
+    val mapNum: Int = -1,
+    val inBattleValid: Boolean = false,
+    val inBattle: Boolean = false,
+    val repelSteps: Int = 0,
+    val playerX: Int = 0,
+    val playerY: Int = 0,
+    val avatarValid: Boolean = false,
+    val avatarFlags: Int = 0,
+    val playerGfxId: Int = 0,
+    val specialItemId: Int = 0,
+    val fluteByte: Int = 0,
+    val playerFacing: Int = 0,
+    val dexValid: Boolean = false,
+    val dexOwned: ByteArray = ByteArray(0),
+    val dexSeen: ByteArray = ByteArray(0),
+    val roamerActive: Boolean = false,
+    val roamerSpecies: Int = 0,
+    val roamerLevel: Int = 0,
+    val roamerMapGroup: Int = 0,
+    val roamerMapNum: Int = 0,
+    val outbreakActive: Boolean = false,
+    val outbreakSpecies: Int = 0,
+    val outbreakLevel: Int = 0,
+    val outbreakProb: Int = 0,
+    val outbreakMapGroup: Int = 0,
+    val outbreakMapNum: Int = 0,
+    val feebasSeedValid: Boolean = false,
+    val feebasSeed: Int = 0
 ) {
     val isOk: Boolean
         get() = status == "OK" &&
@@ -64,7 +94,37 @@ data class MemorySnapshot(
             battlersCount == other.battlersCount &&
             absentBattlerFlags == other.absentBattlerFlags &&
             battlerPartyIndexes.contentEquals(other.battlerPartyIndexes) &&
-            battlerPositions.contentEquals(other.battlerPositions)
+            battlerPositions.contentEquals(other.battlerPositions) &&
+            mapValid == other.mapValid &&
+            mapGroup == other.mapGroup &&
+            mapNum == other.mapNum &&
+            inBattleValid == other.inBattleValid &&
+            inBattle == other.inBattle &&
+            repelSteps == other.repelSteps &&
+            playerX == other.playerX &&
+            playerY == other.playerY &&
+            avatarValid == other.avatarValid &&
+            avatarFlags == other.avatarFlags &&
+            playerGfxId == other.playerGfxId &&
+            specialItemId == other.specialItemId &&
+            fluteByte == other.fluteByte &&
+            playerFacing == other.playerFacing &&
+            dexValid == other.dexValid &&
+            dexOwned.contentEquals(other.dexOwned) &&
+            dexSeen.contentEquals(other.dexSeen) &&
+            roamerActive == other.roamerActive &&
+            roamerSpecies == other.roamerSpecies &&
+            roamerLevel == other.roamerLevel &&
+            roamerMapGroup == other.roamerMapGroup &&
+            roamerMapNum == other.roamerMapNum &&
+            outbreakActive == other.outbreakActive &&
+            outbreakSpecies == other.outbreakSpecies &&
+            outbreakLevel == other.outbreakLevel &&
+            outbreakProb == other.outbreakProb &&
+            outbreakMapGroup == other.outbreakMapGroup &&
+            outbreakMapNum == other.outbreakMapNum &&
+            feebasSeedValid == other.feebasSeedValid &&
+            feebasSeed == other.feebasSeed
     }
 
     override fun hashCode(): Int {
@@ -84,6 +144,36 @@ data class MemorySnapshot(
         result = 31 * result + absentBattlerFlags
         result = 31 * result + battlerPartyIndexes.contentHashCode()
         result = 31 * result + battlerPositions.contentHashCode()
+        result = 31 * result + mapValid.hashCode()
+        result = 31 * result + mapGroup
+        result = 31 * result + mapNum
+        result = 31 * result + inBattleValid.hashCode()
+        result = 31 * result + inBattle.hashCode()
+        result = 31 * result + repelSteps
+        result = 31 * result + playerX
+        result = 31 * result + playerY
+        result = 31 * result + avatarValid.hashCode()
+        result = 31 * result + avatarFlags
+        result = 31 * result + playerGfxId
+        result = 31 * result + specialItemId
+        result = 31 * result + fluteByte
+        result = 31 * result + playerFacing
+        result = 31 * result + dexValid.hashCode()
+        result = 31 * result + dexOwned.contentHashCode()
+        result = 31 * result + dexSeen.contentHashCode()
+        result = 31 * result + roamerActive.hashCode()
+        result = 31 * result + roamerSpecies
+        result = 31 * result + roamerLevel
+        result = 31 * result + roamerMapGroup
+        result = 31 * result + roamerMapNum
+        result = 31 * result + outbreakActive.hashCode()
+        result = 31 * result + outbreakSpecies
+        result = 31 * result + outbreakLevel
+        result = 31 * result + outbreakProb
+        result = 31 * result + outbreakMapGroup
+        result = 31 * result + outbreakMapNum
+        result = 31 * result + feebasSeedValid.hashCode()
+        result = 31 * result + feebasSeed
         return result
     }
 }
@@ -104,14 +194,28 @@ class MemoryReader(
 
     @Synchronized
     fun readSnapshot(game: Gen3GameConfig): MemorySnapshot? {
-        val cmd = "SNAP %X %X %X %X %X %X %X".format(
+        val cmd = "SNAP %X %X %X %X %X %X %X %X %d %X %X %X %X %X %X %X %d %X %X %X %X".format(
             game.partyAddr,
             game.partyCountAddr,
             game.enemyAddr,
             game.seedAddr,
             game.seed0Addr,
             game.battleTypeFlagsAddr,
-            game.battlersCountAddr
+            game.battlersCountAddr,
+            game.saveBlock1Addr,
+            if (game.saveBlock1IsPtr) 1 else 0,
+            game.inBattleAddr,
+            game.repelVarOffset,
+            game.playerAvatarAddr,
+            game.objectEventsAddr,
+            game.specialVarItemIdAddr,
+            game.fluteFlagOffset,
+            game.saveBlock2Addr,
+            if (game.saveBlock2IsPtr) 1 else 0,
+            game.roamerOffset,
+            game.roamerLocAddr,
+            game.outbreakOffset,
+            game.feebasSeedOffset
         )
         val line = sendCommand(cmd) ?: return null
         return parseSnapshotJson(line)
@@ -238,7 +342,37 @@ class MemoryReader(
                 battlersCount = extractJsonLong(json, "battlersCount")?.toInt() ?: 0,
                 absentBattlerFlags = extractJsonLong(json, "absentBattlerFlags")?.toInt() ?: 0,
                 battlerPartyIndexes = parseIntCsv(extractJsonString(json, "battlerPartyIndexes"), 4, IntArray(4)),
-                battlerPositions = parseIntCsv(extractJsonString(json, "battlerPositions"), 4, defaultPositions)
+                battlerPositions = parseIntCsv(extractJsonString(json, "battlerPositions"), 4, defaultPositions),
+                mapValid = extractJsonBoolean(json, "mapValid") ?: false,
+                mapGroup = extractJsonLong(json, "mapGroup")?.toInt() ?: -1,
+                mapNum = extractJsonLong(json, "mapNum")?.toInt() ?: -1,
+                inBattleValid = extractJsonBoolean(json, "inBattleValid") ?: false,
+                inBattle = extractJsonBoolean(json, "inBattle") ?: false,
+                repelSteps = extractJsonLong(json, "repelSteps")?.toInt() ?: 0,
+                playerX = extractJsonLong(json, "playerX")?.toInt() ?: 0,
+                playerY = extractJsonLong(json, "playerY")?.toInt() ?: 0,
+                avatarValid = extractJsonBoolean(json, "avatarValid") ?: false,
+                avatarFlags = extractJsonLong(json, "avatarFlags")?.toInt() ?: 0,
+                playerGfxId = extractJsonLong(json, "playerGfxId")?.toInt() ?: 0,
+                specialItemId = extractJsonLong(json, "specialItemId")?.toInt() ?: 0,
+                fluteByte = extractJsonLong(json, "fluteByte")?.toInt() ?: 0,
+                playerFacing = extractJsonLong(json, "playerFacing")?.toInt() ?: 0,
+                dexValid = extractJsonBoolean(json, "dexValid") ?: false,
+                dexOwned = hexToBytes(extractJsonString(json, "dexOwnedHex") ?: ""),
+                dexSeen = hexToBytes(extractJsonString(json, "dexSeenHex") ?: ""),
+                roamerActive = extractJsonBoolean(json, "roamerActive") ?: false,
+                roamerSpecies = extractJsonLong(json, "roamerSpecies")?.toInt() ?: 0,
+                roamerLevel = extractJsonLong(json, "roamerLevel")?.toInt() ?: 0,
+                roamerMapGroup = extractJsonLong(json, "roamerMapGroup")?.toInt() ?: 0,
+                roamerMapNum = extractJsonLong(json, "roamerMapNum")?.toInt() ?: 0,
+                outbreakActive = extractJsonBoolean(json, "outbreakActive") ?: false,
+                outbreakSpecies = extractJsonLong(json, "outbreakSpecies")?.toInt() ?: 0,
+                outbreakLevel = extractJsonLong(json, "outbreakLevel")?.toInt() ?: 0,
+                outbreakProb = extractJsonLong(json, "outbreakProb")?.toInt() ?: 0,
+                outbreakMapGroup = extractJsonLong(json, "outbreakMapGroup")?.toInt() ?: 0,
+                outbreakMapNum = extractJsonLong(json, "outbreakMapNum")?.toInt() ?: 0,
+                feebasSeedValid = extractJsonBoolean(json, "feebasSeedValid") ?: false,
+                feebasSeed = extractJsonLong(json, "feebasSeed")?.toInt() ?: 0
             )
         }
 
