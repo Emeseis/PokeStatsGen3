@@ -4,7 +4,9 @@ data class SessionSnapshot(
     val selectedTab: Int,
     val party: List<DecodedPokemon?>,
     val enemy: DecodedPokemon?,
-    val autoWildEnabled: Boolean
+    val autoWildEnabled: Boolean,
+    val enemies: List<DecodedPokemon> = listOfNotNull(enemy),
+    val selectedEnemyIndex: Int = 0
 )
 
 /**
@@ -21,33 +23,50 @@ class HudSessionState(
         private set
     var autoWildEnabled: Boolean = DEFAULT_AUTO_WILD
         private set
+    var selectedEnemyIndex: Int = 0
+        private set
+
+    val currentEnemies: List<DecodedPokemon>
+        get() = lastEnemies
+
+    val currentEnemy: DecodedPokemon?
+        get() = lastEnemies.getOrNull(selectedEnemyIndex)
 
     private var lastPartyTab: Int = DEFAULT_TAB
     private var lastParty: List<DecodedPokemon?> = List(Gen3Decoder.PARTY_SIZE) { null }
     private val partyMissingTicks = IntArray(Gen3Decoder.PARTY_SIZE)
-    private var lastEnemy: DecodedPokemon? = null
-    private var enemyMissingTicks = 0
-    private var lastEnemySignature: String? = null
-    private var wasEnemyAlive = false
+    private var lastEnemies: List<DecodedPokemon> = emptyList()
+    private val lastEnemySlots: Array<DecodedPokemon?> = arrayOfNulls(2)
+    private val enemySlotMissingTicks = IntArray(2)
+    private var lastKnownEnemySignatures: Set<String> = emptySet()
+    private var lastAliveEnemySignatures: Set<String> = emptySet()
     private var baselineCaptured = false
 
     fun resetForNewGame() {
         selectedTab = DEFAULT_TAB
         lastPartyTab = DEFAULT_TAB
         autoWildEnabled = DEFAULT_AUTO_WILD
+        selectedEnemyIndex = 0
         lastParty = List(Gen3Decoder.PARTY_SIZE) { null }
         partyMissingTicks.fill(0)
-        lastEnemy = null
-        enemyMissingTicks = 0
-        lastEnemySignature = null
-        wasEnemyAlive = false
+        lastEnemies = emptyList()
+        lastEnemySlots.fill(null)
+        enemySlotMissingTicks.fill(0)
+        lastKnownEnemySignatures = emptySet()
+        lastAliveEnemySignatures = emptySet()
         baselineCaptured = false
     }
 
     fun selectTab(index: Int) {
+        if (index == WILD_TAB && selectedTab == WILD_TAB && lastEnemies.size > 1) {
+            selectedEnemyIndex = (selectedEnemyIndex + 1) % lastEnemies.size
+            return
+        }
         selectedTab = index
         if (index in 1..Gen3Decoder.PARTY_SIZE) {
             lastPartyTab = index
+        } else if (index == WILD_TAB && lastEnemies.isNotEmpty()) {
+            selectedEnemyIndex = selectedEnemyIndex.coerceIn(0, lastEnemies.lastIndex)
         }
     }
 
@@ -58,28 +77,63 @@ class HudSessionState(
     fun update(
         decodedParty: List<DecodedPokemon?>,
         decodedEnemy: DecodedPokemon?
+    ): SessionSnapshot = update(
+        decodedParty = decodedParty,
+        decodedEnemyState = ActiveEnemyState(
+            leftEnemy = decodedEnemy,
+            rightEnemy = null,
+            isDoubleBattle = false
+        )
+    )
+
+    fun update(
+        decodedParty: List<DecodedPokemon?>,
+        decodedEnemyState: ActiveEnemyState
     ): SessionSnapshot {
         val party = stabilizeParty(decodedParty)
-        val enemy = stabilizeEnemy(decodedEnemy)
+        val enemies = stabilizeEnemies(decodedEnemyState)
         val hasParty = party.any { it != null }
-        val enemySignature = enemy?.let { "${it.pidHex}:${it.tid}:${it.sid}:${it.speciesId}:${it.level}" }
-        val enemyAlive = enemy != null && enemy.currentHp > 0
+        val currentSignatures = enemies.map(::enemySignature).toSet()
+        val currentAliveSignatures = enemies.filter { it.currentHp > 0 }.map(::enemySignature).toSet()
+        val newAliveIndices = enemies.indices.filter { idx ->
+            val mon = enemies[idx]
+            mon.currentHp > 0 && enemySignature(mon) !in lastAliveEnemySignatures
+        }
 
         if (!baselineCaptured) {
             baselineCaptured = true
             selectedTab = DEFAULT_TAB
             lastPartyTab = DEFAULT_TAB
+            selectedEnemyIndex = 0
         } else {
-            val isNewEnemy = enemyAlive && (enemySignature != lastEnemySignature || !wasEnemyAlive)
-            if (autoWildEnabled && isNewEnemy) {
-                selectedTab = WILD_TAB
-            } else if (enemy == null && lastEnemySignature != null && selectedTab == WILD_TAB) {
+            if (newAliveIndices.isNotEmpty()) {
+                if (newAliveIndices.size == 1) {
+                    val newIdx = newAliveIndices[0]
+                    val currentViewed = enemies.getOrNull(selectedEnemyIndex)
+                    if (selectedTab != WILD_TAB) {
+                        if (autoWildEnabled) {
+                            selectedEnemyIndex = newIdx
+                        }
+                    } else if (currentViewed == null ||
+                        currentViewed.currentHp <= 0 ||
+                        (enemies[newIdx].isShiny && !currentViewed.isShiny)
+                    ) {
+                        selectedEnemyIndex = newIdx
+                    }
+                } else {
+                    selectedEnemyIndex = if (enemies.getOrNull(1)?.isShiny == true && !enemies[0].isShiny) 1 else 0
+                }
+                if (autoWildEnabled) {
+                    selectedTab = WILD_TAB
+                }
+            } else if (enemies.isEmpty() && lastKnownEnemySignatures.isNotEmpty() && selectedTab == WILD_TAB) {
                 selectedTab = findBestPartyTab(party)
             }
         }
 
-        lastEnemySignature = enemySignature
-        wasEnemyAlive = enemyAlive
+        selectedEnemyIndex = if (enemies.isEmpty()) 0 else selectedEnemyIndex.coerceIn(0, enemies.lastIndex)
+        lastKnownEnemySignatures = currentSignatures
+        lastAliveEnemySignatures = currentAliveSignatures
 
         if (hasParty && selectedTab != WILD_TAB && party.getOrNull(selectedTab - 1) == null) {
             selectedTab = findBestPartyTab(party)
@@ -88,9 +142,15 @@ class HudSessionState(
         return SessionSnapshot(
             selectedTab = selectedTab,
             party = party,
-            enemy = enemy,
-            autoWildEnabled = autoWildEnabled
+            enemy = enemies.getOrNull(selectedEnemyIndex),
+            autoWildEnabled = autoWildEnabled,
+            enemies = enemies,
+            selectedEnemyIndex = selectedEnemyIndex
         )
+    }
+
+    private fun enemySignature(mon: DecodedPokemon): String {
+        return "${mon.pidHex}:${mon.tid}:${mon.sid}:${mon.speciesId}:${mon.level}"
     }
 
     private fun stabilizeParty(decodedParty: List<DecodedPokemon?>): List<DecodedPokemon?> {
@@ -114,19 +174,31 @@ class HudSessionState(
         return next
     }
 
-    private fun stabilizeEnemy(decodedEnemy: DecodedPokemon?): DecodedPokemon? {
-        if (decodedEnemy != null) {
-            enemyMissingTicks = 0
-            lastEnemy = decodedEnemy
-            return decodedEnemy
+    private fun stabilizeEnemies(state: ActiveEnemyState): List<DecodedPokemon> {
+        val slot0 = stabilizeEnemySlot(0, state.leftEnemy, allowGrace = true)
+        val slot1 = stabilizeEnemySlot(1, state.rightEnemy, allowGrace = state.isDoubleBattle)
+        val combined = listOfNotNull(slot0, slot1)
+        lastEnemies = combined
+        return combined
+    }
+
+    private fun stabilizeEnemySlot(
+        slot: Int,
+        current: DecodedPokemon?,
+        allowGrace: Boolean
+    ): DecodedPokemon? {
+        if (current != null) {
+            enemySlotMissingTicks[slot] = 0
+            lastEnemySlots[slot] = current
+            return current
         }
-        val previous = lastEnemy
-        if (previous != null && enemyMissingTicks + 1 < tearGracePolls) {
-            enemyMissingTicks++
+        val previous = lastEnemySlots[slot]
+        if (allowGrace && previous != null && enemySlotMissingTicks[slot] + 1 < tearGracePolls) {
+            enemySlotMissingTicks[slot]++
             return previous
         }
-        enemyMissingTicks = 0
-        lastEnemy = null
+        enemySlotMissingTicks[slot] = 0
+        lastEnemySlots[slot] = null
         return null
     }
 

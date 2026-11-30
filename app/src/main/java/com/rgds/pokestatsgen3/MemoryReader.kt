@@ -33,12 +33,18 @@ data class MemorySnapshot(
     val seed0: Int,
     val seed: Long,
     val partyBytes: ByteArray,
-    val enemyBytes: ByteArray
+    val enemyBytes: ByteArray,
+    val battleTypeFlags: Long = 0L,
+    val battlersCount: Int = 0,
+    val absentBattlerFlags: Int = 0,
+    val battlerPartyIndexes: IntArray = intArrayOf(0, 0, 0, 0),
+    val battlerPositions: IntArray = intArrayOf(0, 1, 2, 3)
 ) {
     val isOk: Boolean
         get() = status == "OK" &&
             partyBytes.size == Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE &&
-            enemyBytes.size == Gen3Decoder.MON_SIZE
+            (enemyBytes.size == Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE ||
+                enemyBytes.size == Gen3Decoder.MON_SIZE)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -53,7 +59,12 @@ data class MemorySnapshot(
             seed0 == other.seed0 &&
             seed == other.seed &&
             partyBytes.contentEquals(other.partyBytes) &&
-            enemyBytes.contentEquals(other.enemyBytes)
+            enemyBytes.contentEquals(other.enemyBytes) &&
+            battleTypeFlags == other.battleTypeFlags &&
+            battlersCount == other.battlersCount &&
+            absentBattlerFlags == other.absentBattlerFlags &&
+            battlerPartyIndexes.contentEquals(other.battlerPartyIndexes) &&
+            battlerPositions.contentEquals(other.battlerPositions)
     }
 
     override fun hashCode(): Int {
@@ -68,6 +79,11 @@ data class MemorySnapshot(
         result = 31 * result + seed.hashCode()
         result = 31 * result + partyBytes.contentHashCode()
         result = 31 * result + enemyBytes.contentHashCode()
+        result = 31 * result + battleTypeFlags.hashCode()
+        result = 31 * result + battlersCount
+        result = 31 * result + absentBattlerFlags
+        result = 31 * result + battlerPartyIndexes.contentHashCode()
+        result = 31 * result + battlerPositions.contentHashCode()
         return result
     }
 }
@@ -88,12 +104,14 @@ class MemoryReader(
 
     @Synchronized
     fun readSnapshot(game: Gen3GameConfig): MemorySnapshot? {
-        val cmd = "SNAP %X %X %X %X %X".format(
+        val cmd = "SNAP %X %X %X %X %X %X %X".format(
             game.partyAddr,
             game.partyCountAddr,
             game.enemyAddr,
             game.seedAddr,
-            game.seed0Addr
+            game.seed0Addr,
+            game.battleTypeFlagsAddr,
+            game.battlersCountAddr
         )
         val line = sendCommand(cmd) ?: return null
         return parseSnapshotJson(line)
@@ -203,6 +221,7 @@ class MemoryReader(
             val status = extractJsonString(json, "status") ?: return null
             val partyHex = extractJsonString(json, "partyHex") ?: ""
             val enemyHex = extractJsonString(json, "enemyHex") ?: ""
+            val defaultPositions = intArrayOf(0, 1, 2, 3)
             return MemorySnapshot(
                 status = status,
                 pid = extractJsonLong(json, "pid")?.toInt() ?: -1,
@@ -214,8 +233,24 @@ class MemoryReader(
                 seed0 = extractJsonLong(json, "seed0")?.toInt() ?: 0,
                 seed = extractJsonLong(json, "seed") ?: 0L,
                 partyBytes = hexToBytes(partyHex),
-                enemyBytes = hexToBytes(enemyHex)
+                enemyBytes = hexToBytes(enemyHex),
+                battleTypeFlags = extractJsonLong(json, "battleTypeFlags") ?: 0L,
+                battlersCount = extractJsonLong(json, "battlersCount")?.toInt() ?: 0,
+                absentBattlerFlags = extractJsonLong(json, "absentBattlerFlags")?.toInt() ?: 0,
+                battlerPartyIndexes = parseIntCsv(extractJsonString(json, "battlerPartyIndexes"), 4, IntArray(4)),
+                battlerPositions = parseIntCsv(extractJsonString(json, "battlerPositions"), 4, defaultPositions)
             )
+        }
+
+        private fun parseIntCsv(csv: String?, expectedSize: Int, fallback: IntArray): IntArray {
+            if (csv.isNullOrBlank()) return fallback
+            val parts = csv.split(',')
+            if (parts.size != expectedSize) return fallback
+            val out = IntArray(expectedSize)
+            for (i in 0 until expectedSize) {
+                out[i] = parts[i].trim().toIntOrNull() ?: return fallback
+            }
+            return out
         }
 
         fun hexToBytes(hex: String): ByteArray {

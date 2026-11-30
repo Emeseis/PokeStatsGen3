@@ -87,6 +87,10 @@ class HudLayoutTest {
         // WILD with active enemy -> SelectTab(0)
         val battleState = makeState(selectedTab = 1, hasEnemy = true, partySlots = 1)
         assertEquals(HudAction.SelectTab(0), HudLayout.hitTest(wildCenterX, tabCenterY, battleState))
+
+        // WILD already selected in a double battle -> still returns SelectTab(0) so daemon can toggle enemy
+        val doubleBattleState = battleState.copy(selectedTab = 0, enemyCount = 2, selectedEnemyIndex = 0)
+        assertEquals(HudAction.SelectTab(0), HudLayout.hitTest(wildCenterX, tabCenterY, doubleBattleState))
     }
 
     @Test

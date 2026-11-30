@@ -125,14 +125,15 @@ object HudCanvasRenderer {
             var border = COLOR_BORDER
             var fg = COLOR_TEXT_MUTED
             if (i == 0) {
+                val isWildShiny = state.anyEnemyShiny || (mon?.isShiny == true)
                 when {
-                    selected && mon?.isShiny == true -> {
+                    selected && isWildShiny -> {
                         bg = COLOR_GOLD; border = COLOR_GOLD; fg = COLOR_DARK_TEXT
                     }
                     selected -> {
                         bg = COLOR_AMBER; border = COLOR_AMBER; fg = COLOR_DARK_TEXT
                     }
-                    mon?.isShiny == true -> {
+                    isWildShiny -> {
                         bg = COLOR_CARD; border = COLOR_GOLD; fg = COLOR_GOLD
                     }
                     mon != null -> {
@@ -152,7 +153,12 @@ object HudCanvasRenderer {
 
             val alpha = if (available || selected) 255 else 90
             drawPill(canvas, rect, 8f, bg, border, alpha)
-            drawCenteredText(canvas, TAB_LABELS[i], rect, fg, 12f, sansBoldTypeface, alpha)
+            val tabLabel = if (i == 0 && state.enemyCount > 1) {
+                "W ${state.selectedEnemyIndex + 1}/${state.enemyCount}"
+            } else {
+                TAB_LABELS[i]
+            }
+            drawCenteredText(canvas, tabLabel, rect, fg, 12f, sansBoldTypeface, alpha)
         }
 
         val gameColor = resolveGameColor(state.gameVersion, state.gameShortName)

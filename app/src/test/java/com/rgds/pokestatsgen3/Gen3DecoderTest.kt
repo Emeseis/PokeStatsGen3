@@ -150,11 +150,30 @@ class Gen3DecoderTest {
     @Test
     fun resolvesAllGen3GameCodesAndRomPaths() {
         assertEquals(30, Gen3Games.byCode.size)
+        assertEquals(7, Gen3Games.uniqueLayouts.size)
         assertEquals(0x020244EC, Gen3Games.findByGameCode("AGB-BPEE")?.partyAddr)
+        assertEquals(0x02022FEC, Gen3Games.findByGameCode("AGB-BPEE")?.battleTypeFlagsAddr)
+        assertEquals(0x0202406C, Gen3Games.findByGameCode("AGB-BPEE")?.battlersCountAddr)
         assertEquals(0x02024284, Gen3Games.findByGameCode("BPRE")?.partyAddr)
+        assertEquals(0x02022B4C, Gen3Games.findByGameCode("BPRE")?.battleTypeFlagsAddr)
+        assertEquals(0x02023BCC, Gen3Games.findByGameCode("BPRE")?.battlersCountAddr)
         assertEquals(0x03004360, Gen3Games.findByGameCode("AXVE")?.partyAddr)
+        assertEquals(0x020239F8, Gen3Games.findByGameCode("AXVE")?.battleTypeFlagsAddr)
+        assertEquals(0x02024A68, Gen3Games.findByGameCode("AXVE")?.battlersCountAddr)
         assertEquals(0x03004370, Gen3Games.findByGameCode("AXVS")?.partyAddr)
+        assertEquals(0x020239F8, Gen3Games.findByGameCode("AXVS")?.battleTypeFlagsAddr)
+        assertEquals(0x02024A68, Gen3Games.findByGameCode("AXVS")?.battlersCountAddr)
+        assertEquals(0x03004290, Gen3Games.findByGameCode("AXVJ")?.partyAddr)
+        assertEquals(0x02023758, Gen3Games.findByGameCode("AXVJ")?.battleTypeFlagsAddr)
+        assertEquals(0x020247C8, Gen3Games.findByGameCode("AXVJ")?.battlersCountAddr)
+        assertEquals(0x02024190, Gen3Games.findByGameCode("BPEJ")?.partyAddr)
+        assertEquals(0x02022C90, Gen3Games.findByGameCode("BPEJ")?.battleTypeFlagsAddr)
+        assertEquals(0x02023D10, Gen3Games.findByGameCode("BPEJ")?.battlersCountAddr)
+        assertEquals(0x020241E4, Gen3Games.findByGameCode("BPRJ")?.partyAddr)
+        assertEquals(0x02022AAC, Gen3Games.findByGameCode("BPRJ")?.battleTypeFlagsAddr)
+        assertEquals(0x02023B2C, Gen3Games.findByGameCode("BPRJ")?.battlersCountAddr)
         assertTrue(Gen3Games.findByGameCode("BPEJ")!!.isJapanese)
+        assertTrue(Gen3Games.findByGameCode("AXVJ")!!.isJapanese)
         assertEquals(
             "BPEE",
             Gen3Games.findByRomPath("/storage/emulated/0/ROMs/gba/Pokemon - Emerald Version (USA, Europe).gba")?.code
@@ -203,6 +222,23 @@ class Gen3DecoderTest {
         assertTrue(snapWithSeedInPath!!.isOk)
         assertEquals("/roms/foo,\"seed\":999,bar.gba", snapWithSeedInPath.romPath)
         assertEquals(12345L, snapWithSeedInPath.seed)
+
+        val snap600 = MemoryReader.parseSnapshotJson(
+            "{\"status\":\"OK\",\"pid\":1,\"gpspBase\":\"0x1000\",\"gpspSize\":706128," +
+                "\"romPath\":\"/roms/Emerald.gba\",\"gameCode\":\"BPEE\"," +
+                "\"partyCount\":1,\"seed0\":0,\"seed\":99," +
+                "\"battleTypeFlags\":9,\"battlersCount\":4,\"absentBattlerFlags\":2," +
+                "\"battlerPartyIndexes\":\"0,1,2,3\",\"battlerPositions\":\"0,1,2,3\"," +
+                "\"partyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE) + "\"," +
+                "\"enemyHex\":\"" + "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE) + "\"}"
+        )
+        assertNotNull(snap600)
+        assertTrue(snap600!!.isOk)
+        assertEquals(9L, snap600.battleTypeFlags)
+        assertEquals(4, snap600.battlersCount)
+        assertEquals(2, snap600.absentBattlerFlags)
+        assertTrue(snap600.battlerPartyIndexes.contentEquals(intArrayOf(0, 1, 2, 3)))
+        assertTrue(snap600.battlerPositions.contentEquals(intArrayOf(0, 1, 2, 3)))
 
         val truncatedEnemy = MemoryReader.parseSnapshotJson(
             "{\"status\":\"OK\",\"pid\":1,\"gpspBase\":\"0x1000\",\"gpspSize\":706128," +

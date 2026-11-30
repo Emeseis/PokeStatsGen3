@@ -184,5 +184,90 @@ class HudSessionStateTest {
         state.resetForNewGame()
         assertTrue(state.autoWildEnabled)
         assertEquals(1, state.selectedTab)
+        assertEquals(0, state.selectedEnemyIndex)
+        assertTrue(state.currentEnemies.isEmpty())
+    }
+
+    @Test
+    fun trainerSwitchUpdatesEnemyAndTriggersAutoWildFromPartyTab() {
+        val state = HudSessionState()
+        val p1 = fakeMon(0x11111111L)
+        val foe1 = fakeMon(0x22222222L, speciesId = 288, level = 6, currentHp = 18)
+        val foe2 = fakeMon(0x33333333L, speciesId = 283, level = 8, currentHp = 24)
+
+        state.update(partyOf(p1), null)
+        assertEquals(HudSessionState.WILD_TAB, state.update(partyOf(p1), foe1).selectedTab)
+
+        // Player inspects P1 while fighting foe1
+        state.selectTab(1)
+        assertEquals(1, state.update(partyOf(p1), foe1).selectedTab)
+
+        // Trainer sends out foe2 -> Auto-Wild switches back to WILD showing foe2
+        val switched = state.update(partyOf(p1), foe2)
+        assertEquals(HudSessionState.WILD_TAB, switched.selectedTab)
+        assertEquals(foe2.pidHex, switched.enemy?.pidHex)
+    }
+
+    @Test
+    fun doubleBattleTogglesActiveEnemyOnlyWhenReTappingWildTab() {
+        val state = HudSessionState()
+        val p1 = fakeMon(0x11111111L)
+        val left = fakeMon(0x22222222L, speciesId = 288, level = 7, currentHp = 20)
+        val right = fakeMon(0x33333333L, speciesId = 283, level = 9, currentHp = 25)
+        val doubleState = ActiveEnemyState(left, right, isDoubleBattle = true)
+
+        state.update(partyOf(p1), null)
+        val snap0 = state.update(partyOf(p1), doubleState)
+        assertEquals(HudSessionState.WILD_TAB, snap0.selectedTab)
+        assertEquals(2, snap0.enemies.size)
+        assertEquals(0, snap0.selectedEnemyIndex)
+        assertEquals(left.pidHex, snap0.enemy?.pidHex)
+
+        // Re-tapping WILD while already on WILD toggles 0 -> 1 -> 0
+        state.selectTab(HudSessionState.WILD_TAB)
+        assertEquals(1, state.selectedEnemyIndex)
+        assertEquals(right.pidHex, state.currentEnemy?.pidHex)
+
+        val snap1 = state.update(partyOf(p1), doubleState)
+        assertEquals(1, snap1.selectedEnemyIndex)
+        assertEquals(right.pidHex, snap1.enemy?.pidHex)
+
+        // Switching to P1 and back to WILD preserves selectedEnemyIndex without toggling
+        state.selectTab(1)
+        assertEquals(1, state.selectedEnemyIndex)
+        state.selectTab(HudSessionState.WILD_TAB)
+        assertEquals(1, state.selectedEnemyIndex)
+
+        // Re-tapping WILD wraps back to 0
+        state.selectTab(HudSessionState.WILD_TAB)
+        assertEquals(0, state.selectedEnemyIndex)
+        assertEquals(left.pidHex, state.currentEnemy?.pidHex)
+    }
+
+    @Test
+    fun doubleBattleAutoFocusesShinyAndClampsWhenOneFoeFaints() {
+        val state = HudSessionState(tearGracePolls = 3)
+        val p1 = fakeMon(0x11111111L)
+        val normalLeft = fakeMon(0x22222222L, speciesId = 288, currentHp = 20)
+        val shinyRight = fakeMon(0x33333333L, speciesId = 283, currentHp = 25).copy(isShiny = true)
+
+        state.update(partyOf(p1), null)
+        val snapShiny = state.update(partyOf(p1), ActiveEnemyState(normalLeft, shinyRight, isDoubleBattle = true))
+        assertEquals(HudSessionState.WILD_TAB, snapShiny.selectedTab)
+        assertEquals(1, snapShiny.selectedEnemyIndex)
+        assertEquals(shinyRight.pidHex, snapShiny.enemy?.pidHex)
+
+        // Transient tear on right slot while isDoubleBattle=true preserves both slots
+        val tear = state.update(partyOf(p1), ActiveEnemyState(normalLeft, null, isDoubleBattle = true))
+        assertEquals(2, tear.enemies.size)
+        assertEquals(1, tear.selectedEnemyIndex)
+
+        // User inspects P1, then right enemy faints and becomes absent (1 foe left, isDoubleBattle=false)
+        state.selectTab(1)
+        val oneLeft = state.update(partyOf(p1), ActiveEnemyState(normalLeft, null, isDoubleBattle = false))
+        assertEquals(1, oneLeft.enemies.size)
+        assertEquals(0, oneLeft.selectedEnemyIndex)
+        assertEquals(1, oneLeft.selectedTab)
+        assertEquals(normalLeft.pidHex, oneLeft.enemy?.pidHex)
     }
 }

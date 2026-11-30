@@ -214,13 +214,13 @@ object PokeStatsHudDaemon {
         } else {
             List(Gen3Decoder.PARTY_SIZE) { null }
         }
-        val decodedEnemy = Gen3Decoder.decodePokemon(activeSnapshot.enemyBytes, 0, activeGame.isJapanese)
+        val decodedEnemyState = Gen3BattleResolver.resolve(activeSnapshot, activeGame.isJapanese)
 
         synchronized(lock) {
             if (dismissedByUser || !running) {
                 return false
             }
-            val stateSnapshot = sessionState.update(decodedParty, decodedEnemy)
+            val stateSnapshot = sessionState.update(decodedParty, decodedEnemyState)
             val hasParty = stateSnapshot.party.any { it != null }
             if (!hasParty && !gameIdentifiedByRom) {
                 onGameEndedLocked()
@@ -236,7 +236,10 @@ object PokeStatsHudDaemon {
                 autoWildEnabled = stateSnapshot.autoWildEnabled,
                 brightnessMode = brightnessMode,
                 activeBrightnessMode = activeBrightnessMode,
-                gameVersion = activeGame.version
+                gameVersion = activeGame.version,
+                enemyCount = stateSnapshot.enemies.size,
+                selectedEnemyIndex = stateSnapshot.selectedEnemyIndex,
+                anyEnemyShiny = stateSnapshot.enemies.any { it.isShiny }
             )
             lastState = uiState
             showAndRenderHud(uiState)
@@ -471,9 +474,13 @@ object PokeStatsHudDaemon {
             }
             val updated = state.copy(
                 selectedTab = sessionState.selectedTab,
+                enemy = sessionState.currentEnemy,
                 autoWildEnabled = sessionState.autoWildEnabled,
                 brightnessMode = brightnessMode,
-                activeBrightnessMode = activeBrightnessMode
+                activeBrightnessMode = activeBrightnessMode,
+                enemyCount = sessionState.currentEnemies.size,
+                selectedEnemyIndex = sessionState.selectedEnemyIndex,
+                anyEnemyShiny = sessionState.currentEnemies.any { it.isShiny }
             )
             lastState = updated
             showAndRenderHud(updated)

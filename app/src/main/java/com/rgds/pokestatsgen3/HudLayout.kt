@@ -8,7 +8,10 @@ data class OverlayUiState(
     val autoWildEnabled: Boolean,
     val brightnessMode: BrightnessMode,
     val activeBrightnessMode: BrightnessMode,
-    val gameVersion: Gen3Version = Gen3Version.UNKNOWN
+    val gameVersion: Gen3Version = Gen3Version.UNKNOWN,
+    val enemyCount: Int = if (enemy != null) 1 else 0,
+    val selectedEnemyIndex: Int = 0,
+    val anyEnemyShiny: Boolean = enemy?.isShiny == true
 )
 
 sealed class HudAction {

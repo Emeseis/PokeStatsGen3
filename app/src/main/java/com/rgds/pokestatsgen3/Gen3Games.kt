@@ -18,6 +18,8 @@ data class Gen3GameConfig(
     val enemyAddr: Int,
     val seedAddr: Int,
     val seed0Addr: Int,
+    val battleTypeFlagsAddr: Int,
+    val battlersCountAddr: Int,
     val isJapanese: Boolean = false,
     val version: Gen3Version = Gen3Version.UNKNOWN
 )
@@ -32,6 +34,8 @@ object Gen3Games {
         enemyAddr = 0x02024744,
         seedAddr = 0x03005D80,
         seed0Addr = 0x02020000,
+        battleTypeFlagsAddr = 0x02022FEC,
+        battlersCountAddr = 0x0202406C,
         version = Gen3Version.EMERALD
     )
 
@@ -43,7 +47,9 @@ object Gen3Games {
         partyCountAddr = 0x02024029,
         enemyAddr = 0x0202402C,
         seedAddr = 0x03004F50,
-        seed0Addr = 0x02020000
+        seed0Addr = 0x02020000,
+        battleTypeFlagsAddr = 0x02022B4C,
+        battlersCountAddr = 0x02023BCC
     )
 
     private val RS_US_LAYOUT = Gen3GameConfig(
@@ -54,7 +60,9 @@ object Gen3Games {
         partyCountAddr = 0x03004350,
         enemyAddr = 0x030045C0,
         seedAddr = 0x03004818,
-        seed0Addr = 0x02020000
+        seed0Addr = 0x02020000,
+        battleTypeFlagsAddr = 0x020239F8,
+        battlersCountAddr = 0x02024A68
     )
 
     private val RS_EU_LAYOUT = Gen3GameConfig(
@@ -65,18 +73,37 @@ object Gen3Games {
         partyCountAddr = 0x03004360,
         enemyAddr = 0x030045D0,
         seedAddr = 0x03004828,
-        seed0Addr = 0x02020000
+        seed0Addr = 0x02020000,
+        battleTypeFlagsAddr = 0x020239F8,
+        battlersCountAddr = 0x02024A68
     )
 
-    private val RSE_JP_LAYOUT = Gen3GameConfig(
+    private val EMERALD_JP_LAYOUT = Gen3GameConfig(
         code = "BPEJ",
-        name = "Ruby / Sapphire / Emerald (Japan)",
-        shortName = "RSE JP",
+        name = "Emerald (Japan)",
+        shortName = "Emerald JP",
         partyAddr = 0x02024190,
         partyCountAddr = 0x0202418D,
         enemyAddr = 0x020243E8,
         seedAddr = 0x03005AE0,
         seed0Addr = 0x02020000,
+        battleTypeFlagsAddr = 0x02022C90,
+        battlersCountAddr = 0x02023D10,
+        isJapanese = true,
+        version = Gen3Version.EMERALD
+    )
+
+    private val RS_JP_LAYOUT = Gen3GameConfig(
+        code = "AXVJ",
+        name = "Ruby / Sapphire (Japan)",
+        shortName = "RS JP",
+        partyAddr = 0x03004290,
+        partyCountAddr = 0x03004280,
+        enemyAddr = 0x030044F0,
+        seedAddr = 0x03004748,
+        seed0Addr = 0x02020000,
+        battleTypeFlagsAddr = 0x02023758,
+        battlersCountAddr = 0x020247C8,
         isJapanese = true
     )
 
@@ -89,6 +116,8 @@ object Gen3Games {
         enemyAddr = 0x02023F8C,
         seedAddr = 0x03005040,
         seed0Addr = 0x02020000,
+        battleTypeFlagsAddr = 0x02022AAC,
+        battlersCountAddr = 0x02023B2C,
         isJapanese = true
     )
 
@@ -97,7 +126,8 @@ object Gen3Games {
         FRLG_US_LAYOUT,
         RS_US_LAYOUT,
         RS_EU_LAYOUT,
-        RSE_JP_LAYOUT,
+        EMERALD_JP_LAYOUT,
+        RS_JP_LAYOUT,
         FRLG_JP_LAYOUT
     )
 
@@ -138,9 +168,9 @@ object Gen3Games {
         "BPGS" to FRLG_US_LAYOUT.copy(code = "BPGS", name = "VerdeHoja (Spain)", shortName = "LeafGreen ES", version = Gen3Version.LEAFGREEN),
 
         // Japanese
-        "AXVJ" to RSE_JP_LAYOUT.copy(code = "AXVJ", name = "Ruby (Japan)", shortName = "Ruby JP", version = Gen3Version.RUBY),
-        "AXPJ" to RSE_JP_LAYOUT.copy(code = "AXPJ", name = "Sapphire (Japan)", shortName = "Sapphire JP", version = Gen3Version.SAPPHIRE),
-        "BPEJ" to RSE_JP_LAYOUT.copy(code = "BPEJ", name = "Emerald (Japan)", shortName = "Emerald JP", version = Gen3Version.EMERALD),
+        "AXVJ" to RS_JP_LAYOUT.copy(code = "AXVJ", name = "Ruby (Japan)", shortName = "Ruby JP", version = Gen3Version.RUBY),
+        "AXPJ" to RS_JP_LAYOUT.copy(code = "AXPJ", name = "Sapphire (Japan)", shortName = "Sapphire JP", version = Gen3Version.SAPPHIRE),
+        "BPEJ" to EMERALD_JP_LAYOUT.copy(code = "BPEJ", name = "Emerald (Japan)", shortName = "Emerald JP", version = Gen3Version.EMERALD),
         "BPRJ" to FRLG_JP_LAYOUT.copy(code = "BPRJ", name = "FireRed (Japan)", shortName = "FireRed JP", version = Gen3Version.FIRERED),
         "BPGJ" to FRLG_JP_LAYOUT.copy(code = "BPGJ", name = "LeafGreen (Japan)", shortName = "LeafGreen JP", version = Gen3Version.LEAFGREEN)
     )

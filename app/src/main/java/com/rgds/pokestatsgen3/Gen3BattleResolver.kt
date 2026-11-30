@@ -1,0 +1,83 @@
+package com.rgds.pokestatsgen3
+
+data class ActiveEnemyState(
+    val leftEnemy: DecodedPokemon?,
+    val rightEnemy: DecodedPokemon?,
+    val isDoubleBattle: Boolean
+)
+
+/**
+ * Resolves the currently active opposing Pokemon on the battlefield from Gen 3 RAM.
+ *
+ * Uses `gBattleTypeFlags`, `gBattlersCount`, `gBattlerPartyIndexes`, `gBattlerPositions`,
+ * and `gAbsentBattlerFlags` together with all 6 slots of `gEnemyParty` so trainer switches,
+ * double battles, multi/tag-team battles (where Trainer B occupies slots 3..5), and fainted
+ * slots resolve to the exact Pokemon on the field.
+ */
+object Gen3BattleResolver {
+    private const val BATTLE_TYPE_DOUBLE = 0x1L
+    private const val B_POSITION_OPPONENT_LEFT = 1
+    private const val B_POSITION_OPPONENT_RIGHT = 3
+    private const val MAX_BATTLERS = 4
+
+    fun resolve(snapshot: MemorySnapshot, isJapanese: Boolean): ActiveEnemyState {
+        val slotCount = (snapshot.enemyBytes.size / Gen3Decoder.MON_SIZE).coerceAtMost(Gen3Decoder.PARTY_SIZE)
+        val enemyParty = List(Gen3Decoder.PARTY_SIZE) { i ->
+            if (i < slotCount) {
+                Gen3Decoder.decodePokemon(snapshot.enemyBytes, i * Gen3Decoder.MON_SIZE, isJapanese)
+            } else {
+                null
+            }
+        }
+
+        if (enemyParty.all { it == null }) {
+            return ActiveEnemyState(leftEnemy = null, rightEnemy = null, isDoubleBattle = false)
+        }
+
+        val battlersCount = snapshot.battlersCount.coerceIn(0, MAX_BATTLERS)
+        val isDouble = (snapshot.battleTypeFlags and BATTLE_TYPE_DOUBLE) != 0L && battlersCount >= MAX_BATTLERS
+
+        val leftBattler = findBattlerByPosition(snapshot.battlerPositions, battlersCount, B_POSITION_OPPONENT_LEFT, defaultSlot = 1)
+        val rightBattler = findBattlerByPosition(snapshot.battlerPositions, battlersCount, B_POSITION_OPPONENT_RIGHT, defaultSlot = 3)
+
+        val rawLeftIdx = snapshot.battlerPartyIndexes.getOrNull(leftBattler) ?: 0
+        val rawRightIdx = snapshot.battlerPartyIndexes.getOrNull(rightBattler) ?: 1
+        val leftAbsent = isDouble && ((snapshot.absentBattlerFlags and (1 shl leftBattler)) != 0)
+        val rightAbsent = isDouble && ((snapshot.absentBattlerFlags and (1 shl rightBattler)) != 0)
+
+        if (isDouble) {
+            val bothPresent = !leftAbsent && !rightAbsent && rawRightIdx != rawLeftIdx
+            val leftMon = if (!leftAbsent) enemyParty.getOrNull(rawLeftIdx) else null
+            val rightMon = if (!rightAbsent && rawRightIdx != rawLeftIdx) enemyParty.getOrNull(rawRightIdx) else null
+            return when {
+                bothPresent && (leftMon != null || rightMon != null) ->
+                    ActiveEnemyState(leftMon, rightMon, isDoubleBattle = true)
+                leftMon != null -> ActiveEnemyState(leftMon, null, isDoubleBattle = false)
+                rightMon != null -> ActiveEnemyState(rightMon, null, isDoubleBattle = false)
+                else -> ActiveEnemyState(fallbackEnemy(enemyParty, rawLeftIdx), null, isDoubleBattle = false)
+            }
+        }
+
+        return ActiveEnemyState(fallbackEnemy(enemyParty, rawLeftIdx), null, isDoubleBattle = false)
+    }
+
+    private fun findBattlerByPosition(
+        positions: IntArray,
+        battlersCount: Int,
+        targetPosition: Int,
+        defaultSlot: Int
+    ): Int {
+        for (b in 0 until battlersCount) {
+            if (positions.getOrNull(b) == targetPosition) {
+                return b
+            }
+        }
+        return defaultSlot
+    }
+
+    private fun fallbackEnemy(enemyParty: List<DecodedPokemon?>, preferredIdx: Int): DecodedPokemon? {
+        return enemyParty.getOrNull(preferredIdx)
+            ?: enemyParty.firstOrNull { it != null && it.currentHp > 0 }
+            ?: enemyParty.firstOrNull { it != null }
+    }
+}

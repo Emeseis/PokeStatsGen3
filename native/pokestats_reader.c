@@ -34,6 +34,8 @@
 
 #define MON_SIZE       100U
 #define PARTY_BYTES    (MON_SIZE * 6U)
+#define BATTLE_HEADER_BYTES   14U
+#define ABSENT_BATTLER_OFFSET 0x1A4U
 
 typedef struct {
     pid_t pid;
@@ -58,25 +60,30 @@ typedef struct {
     uint32_t enemy;
     uint32_t seed;
     uint32_t seed0;
+    uint32_t battle_type_flags;
+    uint32_t battlers_count;
 } Gen3Layout;
 
 static const Gen3Layout LAYOUT_EMERALD_US = {
-    "Emerald (USA/EU)", 0x020244ECU, 0x020244E9U, 0x02024744U, 0x03005D80U, 0x02020000U
+    "Emerald (USA/EU)", 0x020244ECU, 0x020244E9U, 0x02024744U, 0x03005D80U, 0x02020000U, 0x02022FECU, 0x0202406CU
 };
 static const Gen3Layout LAYOUT_FRLG_US = {
-    "FireRed/LeafGreen (USA/EU)", 0x02024284U, 0x02024029U, 0x0202402CU, 0x03004F50U, 0x02020000U
+    "FireRed/LeafGreen (USA/EU)", 0x02024284U, 0x02024029U, 0x0202402CU, 0x03004F50U, 0x02020000U, 0x02022B4CU, 0x02023BCCU
 };
 static const Gen3Layout LAYOUT_RS_US = {
-    "Ruby/Sapphire (USA)", 0x03004360U, 0x03004350U, 0x030045C0U, 0x03004818U, 0x02020000U
+    "Ruby/Sapphire (USA)", 0x03004360U, 0x03004350U, 0x030045C0U, 0x03004818U, 0x02020000U, 0x020239F8U, 0x02024A68U
 };
 static const Gen3Layout LAYOUT_RS_EU = {
-    "Ruby/Sapphire (EU)", 0x03004370U, 0x03004360U, 0x030045D0U, 0x03004828U, 0x02020000U
+    "Ruby/Sapphire (EU)", 0x03004370U, 0x03004360U, 0x030045D0U, 0x03004828U, 0x02020000U, 0x020239F8U, 0x02024A68U
 };
-static const Gen3Layout LAYOUT_RSE_JP = {
-    "Ruby/Sapphire/Emerald (JP)", 0x02024190U, 0x0202418DU, 0x020243E8U, 0x03005AE0U, 0x02020000U
+static const Gen3Layout LAYOUT_EMERALD_JP = {
+    "Emerald (JP)", 0x02024190U, 0x0202418DU, 0x020243E8U, 0x03005AE0U, 0x02020000U, 0x02022C90U, 0x02023D10U
+};
+static const Gen3Layout LAYOUT_RS_JP = {
+    "Ruby/Sapphire (JP)", 0x03004290U, 0x03004280U, 0x030044F0U, 0x03004748U, 0x02020000U, 0x02023758U, 0x020247C8U
 };
 static const Gen3Layout LAYOUT_FRLG_JP = {
-    "FireRed/LeafGreen (JP)", 0x020241E4U, 0x02023F89U, 0x02023F8CU, 0x03005040U, 0x02020000U
+    "FireRed/LeafGreen (JP)", 0x020241E4U, 0x02023F89U, 0x02023F8CU, 0x03005040U, 0x02020000U, 0x02022AACU, 0x02023B2CU
 };
 
 static uint16_t read_le16(const uint8_t *p) {
@@ -504,14 +511,14 @@ static bool resolve_rom_info(ReaderCtx *ctx, char *rom_out, size_t rom_cap, char
 static const Gen3Layout *select_layout(const char *game_code) {
     if (!game_code || strlen(game_code) != 4) return &LAYOUT_EMERALD_US;
     if (strncmp(game_code, "BPE", 3) == 0) {
-        return (game_code[3] == 'J') ? &LAYOUT_RSE_JP : &LAYOUT_EMERALD_US;
+        return (game_code[3] == 'J') ? &LAYOUT_EMERALD_JP : &LAYOUT_EMERALD_US;
     }
     if (strncmp(game_code, "BPR", 3) == 0 || strncmp(game_code, "BPG", 3) == 0) {
         return (game_code[3] == 'J') ? &LAYOUT_FRLG_JP : &LAYOUT_FRLG_US;
     }
     if (strncmp(game_code, "AXV", 3) == 0 || strncmp(game_code, "AXP", 3) == 0) {
         char reg = game_code[3];
-        if (reg == 'J') return &LAYOUT_RSE_JP;
+        if (reg == 'J') return &LAYOUT_RS_JP;
         if (reg == 'D' || reg == 'F' || reg == 'I' || reg == 'S') return &LAYOUT_RS_EU;
         return &LAYOUT_RS_US;
     }
@@ -635,21 +642,42 @@ static int run_probe(ReaderCtx *ctx) {
     uint8_t seed0_buf[2] = {0};
     uint8_t seed_buf[4] = {0};
     uint8_t party_buf[PARTY_BYTES] = {0};
-    uint8_t enemy_buf[MON_SIZE] = {0};
+    uint8_t enemy_buf[PARTY_BYTES] = {0};
+    uint8_t bflags_buf[4] = {0};
+    uint8_t bhdr_buf[BATTLE_HEADER_BYTES] = {0};
+    uint8_t absent_flags = 0;
 
     if (!read_gba_mem(ctx, layout->party_count, &party_count, 1) ||
         !read_gba_mem(ctx, layout->seed0, seed0_buf, sizeof(seed0_buf)) ||
         !read_gba_mem(ctx, layout->seed, seed_buf, sizeof(seed_buf)) ||
         !read_gba_mem(ctx, layout->party, party_buf, sizeof(party_buf)) ||
-        !read_gba_mem(ctx, layout->enemy, enemy_buf, sizeof(enemy_buf))) {
+        !read_gba_mem(ctx, layout->enemy, enemy_buf, sizeof(enemy_buf)) ||
+        !read_gba_mem(ctx, layout->battle_type_flags, bflags_buf, sizeof(bflags_buf)) ||
+        !read_gba_mem(ctx, layout->battlers_count, bhdr_buf, sizeof(bhdr_buf)) ||
+        !read_gba_mem(ctx, layout->battlers_count + ABSENT_BATTLER_OFFSET, &absent_flags, 1)) {
         printf("GEN3_READ=FAIL\n");
         return 1;
     }
 
     uint16_t seed0 = read_le16(seed0_buf);
     uint32_t seed = read_le32(seed_buf);
+    uint32_t battle_type_flags = read_le32(bflags_buf);
+    uint8_t battlers_count = bhdr_buf[0];
     printf("INITIAL_SEED=0x%04X (addr=0x%08X)\n", seed0, layout->seed0);
     printf("CURRENT_SEED=0x%08X (addr=0x%08X)\n", seed, layout->seed);
+    printf("BATTLE_TYPE_FLAGS=0x%08X (addr=0x%08X)\n", battle_type_flags, layout->battle_type_flags);
+    printf("BATTLERS_COUNT=%u (addr=0x%08X)\n", (unsigned)battlers_count, layout->battlers_count);
+    printf("BATTLER_PARTY_INDEXES=%u,%u,%u,%u\n",
+           (unsigned)read_le16(bhdr_buf + 2),
+           (unsigned)read_le16(bhdr_buf + 4),
+           (unsigned)read_le16(bhdr_buf + 6),
+           (unsigned)read_le16(bhdr_buf + 8));
+    printf("BATTLER_POSITIONS=%u,%u,%u,%u\n",
+           (unsigned)bhdr_buf[10],
+           (unsigned)bhdr_buf[11],
+           (unsigned)bhdr_buf[12],
+           (unsigned)bhdr_buf[13]);
+    printf("ABSENT_BATTLER_FLAGS=0x%02X\n", (unsigned)absent_flags);
     printf("PARTY_COUNT=%u (addr=0x%08X)\n", (unsigned)party_count, layout->party_count);
 
     int slots_to_show = (party_count <= 6) ? (int)party_count : 6;
@@ -666,16 +694,19 @@ static int run_probe(ReaderCtx *ctx) {
                cs_ok ? "OK" : "FAIL", cs_stored, cs_calc);
     }
 
-    {
+    for (int i = 0; i < 6; i++) {
+        const uint8_t *m = enemy_buf + (i * MON_SIZE);
         uint32_t pid = 0, otid = 0;
         uint16_t cs_stored = 0, cs_calc = 0;
-        bool cs_ok = verify_gen3_mon_checksum(enemy_buf, &pid, &otid, &cs_stored, &cs_calc);
-        uint8_t level = enemy_buf[84];
-        uint16_t hp = read_le16(enemy_buf + 86);
-        uint16_t max_hp = read_le16(enemy_buf + 88);
-        printf("ENEMY[1]: PID=0x%08X OTID=0x%08X Lv=%u HP=%u/%u Checksum=%s (0x%04X/0x%04X)\n",
-               pid, otid, (unsigned)level, (unsigned)hp, (unsigned)max_hp,
-               cs_ok ? "OK" : "FAIL", cs_stored, cs_calc);
+        bool cs_ok = verify_gen3_mon_checksum(m, &pid, &otid, &cs_stored, &cs_calc);
+        if (i == 0 || cs_ok) {
+            uint8_t level = m[84];
+            uint16_t hp = read_le16(m + 86);
+            uint16_t max_hp = read_le16(m + 88);
+            printf("ENEMY[%d]: PID=0x%08X OTID=0x%08X Lv=%u HP=%u/%u Checksum=%s (0x%04X/0x%04X)\n",
+                   i + 1, pid, otid, (unsigned)level, (unsigned)hp, (unsigned)max_hp,
+                   cs_ok ? "OK" : "FAIL", cs_stored, cs_calc);
+        }
     }
 
     return 0;
@@ -701,7 +732,9 @@ static int print_snapshot_json(ReaderCtx *ctx,
                                uint32_t party_count_addr,
                                uint32_t enemy_addr,
                                uint32_t seed_addr,
-                               uint32_t seed0_addr) {
+                               uint32_t seed0_addr,
+                               uint32_t battle_type_flags_addr,
+                               uint32_t battlers_count_addr) {
     if (!ensure_connected(ctx)) {
         const char *st = (ctx->pid <= 0) ? "NO_PROCESS" :
                          (ctx->gpsp_base == 0) ? "NO_CORE" : "OPEN_MEM_FAILED";
@@ -713,13 +746,39 @@ static int print_snapshot_json(ReaderCtx *ctx,
     uint8_t seed0_buf[2] = {0};
     uint8_t seed_buf[4] = {0};
     uint8_t party_buf[PARTY_BYTES] = {0};
-    uint8_t enemy_buf[MON_SIZE] = {0};
+    uint8_t enemy_buf[PARTY_BYTES] = {0};
+
+    bool battle_ok = true;
+    uint32_t battle_type_flags = 0;
+    uint8_t battlers_count = 0;
+    uint8_t absent_flags = 0;
+    uint16_t bpi[4] = {0, 0, 0, 0};
+    uint8_t bpos[4] = {0, 1, 2, 3};
 
     if (!read_gba_mem_retry(ctx, party_count_addr, &party_count, 1) ||
         !read_gba_mem(ctx, seed0_addr, seed0_buf, sizeof(seed0_buf)) ||
         !read_gba_mem(ctx, seed_addr, seed_buf, sizeof(seed_buf)) ||
         !read_gba_mem(ctx, party_addr, party_buf, sizeof(party_buf)) ||
         !read_gba_mem(ctx, enemy_addr, enemy_buf, sizeof(enemy_buf))) {
+        battle_ok = false;
+    } else if (battle_type_flags_addr != 0 && battlers_count_addr != 0) {
+        uint8_t bflags_buf[4] = {0};
+        uint8_t bhdr_buf[BATTLE_HEADER_BYTES] = {0};
+        if (!read_gba_mem(ctx, battle_type_flags_addr, bflags_buf, sizeof(bflags_buf)) ||
+            !read_gba_mem(ctx, battlers_count_addr, bhdr_buf, sizeof(bhdr_buf)) ||
+            !read_gba_mem(ctx, battlers_count_addr + ABSENT_BATTLER_OFFSET, &absent_flags, 1)) {
+            battle_ok = false;
+        } else {
+            battle_type_flags = read_le32(bflags_buf);
+            battlers_count = bhdr_buf[0];
+            for (int i = 0; i < 4; i++) {
+                bpi[i] = read_le16(bhdr_buf + 2 + (i * 2));
+                bpos[i] = bhdr_buf[10 + i];
+            }
+        }
+    }
+
+    if (!battle_ok) {
         const char *st = (ctx->pid <= 0) ? "NO_PROCESS" :
                          (ctx->gpsp_base == 0) ? "NO_CORE" :
                          (ctx->mem_fd < 0) ? "OPEN_MEM_FAILED" : "READ_ERROR";
@@ -737,8 +796,14 @@ static int print_snapshot_json(ReaderCtx *ctx,
     print_json_str(stdout, rom_path);
     printf(",\"gameCode\":");
     print_json_str(stdout, game_code);
-    printf(",\"partyCount\":%u,\"seed0\":%u,\"seed\":%u,\"partyHex\":\"",
+    printf(",\"partyCount\":%u,\"seed0\":%u,\"seed\":%u",
            (unsigned)party_count, (unsigned)read_le16(seed0_buf), (unsigned)read_le32(seed_buf));
+    printf(",\"battleTypeFlags\":%u,\"battlersCount\":%u,\"absentBattlerFlags\":%u",
+           battle_type_flags, (unsigned)battlers_count, (unsigned)absent_flags);
+    printf(",\"battlerPartyIndexes\":\"%u,%u,%u,%u\",\"battlerPositions\":\"%u,%u,%u,%u\"",
+           (unsigned)bpi[0], (unsigned)bpi[1], (unsigned)bpi[2], (unsigned)bpi[3],
+           (unsigned)bpos[0], (unsigned)bpos[1], (unsigned)bpos[2], (unsigned)bpos[3]);
+    printf(",\"partyHex\":\"");
     print_hex(stdout, party_buf, sizeof(party_buf));
     printf("\",\"enemyHex\":\"");
     print_hex(stdout, enemy_buf, sizeof(enemy_buf));
@@ -804,8 +869,13 @@ static int run_daemon(ReaderCtx *ctx) {
             fflush(stdout);
         } else if (strncmp(line, "SNAP ", 5) == 0) {
             uint32_t party = 0, pcount = 0, enemy = 0, seed = 0, seed0 = 0;
-            if (sscanf(line + 5, "%x %x %x %x %x", &party, &pcount, &enemy, &seed, &seed0) == 5) {
-                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0);
+            uint32_t bflags = 0, bcount = 0;
+            int n = sscanf(line + 5, "%x %x %x %x %x %x %x",
+                           &party, &pcount, &enemy, &seed, &seed0, &bflags, &bcount);
+            if (n == 7) {
+                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, bflags, bcount);
+            } else if (n == 5) {
+                print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, 0, 0);
             } else {
                 printf("{\"status\":\"BAD_ARGS\"}\n");
             }
@@ -981,7 +1051,7 @@ static void print_usage(const char *prog) {
             "Usage:\n"
             "  %s [--probe]\n"
             "  %s --read <hex_gba_addr> <dec_len>\n"
-            "  %s --snapshot <party_hex> <party_count_hex> <enemy_hex> <seed_hex> <seed0_hex>\n"
+            "  %s --snapshot <party_hex> <party_count_hex> <enemy_hex> <seed_hex> <seed0_hex> [<bflags_hex> <bcount_hex>]\n"
             "  %s --daemon\n"
             "  %s --touch [device_name]\n",
             prog, prog, prog, prog, prog);
@@ -1017,7 +1087,7 @@ int main(int argc, char **argv) {
             rc = run_read_cmd(&ctx, addr, len);
         }
     } else if (strcmp(argv[1], "--snapshot") == 0) {
-        if (argc != 7) {
+        if (argc != 7 && argc != 9) {
             print_usage(argv[0]);
             rc = 2;
         } else {
@@ -1026,7 +1096,9 @@ int main(int argc, char **argv) {
             uint32_t enemy = (uint32_t)strtoul(argv[4], NULL, 16);
             uint32_t seed = (uint32_t)strtoul(argv[5], NULL, 16);
             uint32_t seed0 = (uint32_t)strtoul(argv[6], NULL, 16);
-            rc = print_snapshot_json(&ctx, party, pcount, enemy, seed, seed0);
+            uint32_t bflags = (argc == 9) ? (uint32_t)strtoul(argv[7], NULL, 16) : 0;
+            uint32_t bcount = (argc == 9) ? (uint32_t)strtoul(argv[8], NULL, 16) : 0;
+            rc = print_snapshot_json(&ctx, party, pcount, enemy, seed, seed0, bflags, bcount);
         }
     } else if (strcmp(argv[1], "--daemon") == 0) {
         rc = run_daemon(&ctx);
