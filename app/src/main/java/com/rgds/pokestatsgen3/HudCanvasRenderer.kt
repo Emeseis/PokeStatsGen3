@@ -288,6 +288,16 @@ object HudCanvasRenderer {
             val lvWidth = textPaint.measureText(lvStr)
             val lvLeftX = rightEdge - natureWidth - 12f - lvWidth
 
+            val showWildDexIcon = state.selectedTab == HudSessionState.WILD_TAB &&
+                state.battleKind == BattleKind.WILD &&
+                state.enemyDexStatus != DexStatus.UNKNOWN &&
+                !activeMon.isEgg
+            val titleStartX = if (showWildDexIcon) {
+                drawPokeballStatusIcon(canvas, state.enemyDexStatus, 28f, 77f, 5.2f)
+                40f
+            } else {
+                24f
+            }
             val title = activeMon.speciesName.uppercase()
             val types = if (!activeMon.isEgg) Gen3TypeChart.getTypes(activeMon.speciesId) else null
             val suffixWidth = measureHeaderTypesWidth(types, activeMon.isEgg)
@@ -298,14 +308,14 @@ object HudCanvasRenderer {
             var titleWidth = textPaint.measureText(title)
             val maxTitleRight = lvLeftX - 10f
             val neededExtra = if (suffixWidth > 0f) 10f + suffixWidth else 0f
-            while (titleSize > 12f && 24f + titleWidth + neededExtra > maxTitleRight) {
+            while (titleSize > 12f && titleStartX + titleWidth + neededExtra > maxTitleRight) {
                 titleSize -= 1f
                 textPaint.textSize = titleSize
                 titleWidth = textPaint.measureText(title)
             }
 
-            drawText(canvas, title, 24f, 83f, COLOR_TEXT_PRIMARY, titleSize, sansBoldTypeface, Paint.Align.LEFT)
-            drawHeaderTypes(canvas, types, activeMon.isEgg, 24f + titleWidth + 10f, 82f)
+            drawText(canvas, title, titleStartX, 83f, COLOR_TEXT_PRIMARY, titleSize, sansBoldTypeface, Paint.Align.LEFT)
+            drawHeaderTypes(canvas, types, activeMon.isEgg, titleStartX + titleWidth + 10f, 82f)
 
             val meta = "PID: %s  HPwr: %s (%d)  TID: %05d  SID: %05d".format(
                 Locale.US,
@@ -329,7 +339,7 @@ object HudCanvasRenderer {
 
         // 3. Stats Table Card (Left) + Type Defenses Card (Right)
         drawStatsCard(canvas, activeMon)
-        drawTypeDefensesCard(canvas, activeMon)
+        drawTypeDefensesCard(canvas, activeMon, state)
     }
 
     private fun drawMapHeaderCard(canvas: Canvas, state: OverlayUiState) {
@@ -485,8 +495,14 @@ object HudCanvasRenderer {
             drawCenteredText(canvas, "No wild encounters in this area", mapBodyRect, COLOR_TEXT_MUTED, 14f, sansTypeface, 255)
             fillPaint.color = COLOR_BORDER
             canvas.drawRect(20f, 373f, 620f, 374.5f, fillPaint)
-            val note = mapState.specialNote ?: "Move to a route, cave, or water tile"
-            drawText(canvas, note, 24f, 398f, COLOR_TEXT_MUTED, 11f, sansTypeface, Paint.Align.LEFT)
+            val roamer = mapState.activeRoamer
+            val (note, noteColor) = when {
+                mapState.specialNote != null -> mapState.specialNote to COLOR_TEXT_MUTED
+                roamer != null && !roamer.isOnCurrentMap ->
+                    "\u2605 ${roamer.speciesName} Lv${roamer.level} @ ${roamer.mapName}" to COLOR_AMBER
+                else -> "Move to a route, cave, or water tile" to COLOR_TEXT_MUTED
+            }
+            drawText(canvas, note, 24f, 398f, noteColor, 11f, sansTypeface, Paint.Align.LEFT)
             return
         }
 
@@ -504,15 +520,22 @@ object HudCanvasRenderer {
         canvas.drawRect(20f, 373f, 620f, 374.5f, fillPaint)
 
         val totalBaseY = 398f
+        val roamer = mapState.activeRoamer
+        val remoteRoamer = if (roamer != null && !roamer.isOnCurrentMap) roamer else null
         val leftText = when {
             mapState.specialNote != null -> "\u2605 ${mapState.specialNote}"
+            mapState.modifierSummary != null && remoteRoamer != null ->
+                "${mapState.modifierSummary} \u00B7 ${remoteRoamer.speciesName} @ ${remoteRoamer.mapName}"
             mapState.modifierSummary != null -> mapState.modifierSummary
+            remoteRoamer != null ->
+                "\u2605 ${remoteRoamer.speciesName} Lv${remoteRoamer.level} @ ${remoteRoamer.mapName}"
             else -> "${mapState.entries.size} species \u00B7 ${mapState.selectedMethod?.label.orEmpty()}"
         }
         val leftColor = when {
             mapState.feebasRadar?.isFacingFeebasTile == true -> COLOR_GREEN
             mapState.specialNote != null -> COLOR_GOLD
             mapState.modifierSummary != null -> COLOR_CYAN
+            remoteRoamer != null -> COLOR_AMBER
             else -> COLOR_TEXT_MUTED
         }
 
@@ -845,7 +868,7 @@ object HudCanvasRenderer {
         drawText(canvas, totalEvStr, colXMod, totalBaseY, COLOR_TEXT_SECONDARY, 12f, monoTypeface, Paint.Align.RIGHT)
     }
 
-    private fun drawTypeDefensesCard(canvas: Canvas, activeMon: DecodedPokemon?) {
+    private fun drawTypeDefensesCard(canvas: Canvas, activeMon: DecodedPokemon?, state: OverlayUiState) {
         drawPill(canvas, typeDefenseCardRect, 10f, COLOR_CARD, COLOR_BORDER, 255)
         drawText(canvas, "TYPE DEFENSES", 336f, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
 
@@ -868,17 +891,56 @@ object HudCanvasRenderer {
         }
 
         if (activeMon.isEgg) {
-            drawCenteredText(
-                canvas,
-                "Egg \u2014 no type defenses",
-                typeDefenseBodyRect,
-                COLOR_TEXT_MUTED,
-                12f,
-                sansTypeface,
-                255
-            )
+            val cycles = activeMon.friendship.coerceAtLeast(0)
+            val booster = Gen3AbilityTable.findEggHatchBooster(state.party, state.gameVersion)
+            val effectiveCycles = if (booster != null) (cycles + 1) / 2 else cycles
+            val steps = effectiveCycles * 256
+            val centerX = typeDefenseBodyRect.centerX()
+            val centerY = typeDefenseBodyRect.centerY()
+
+            if (cycles == 0) {
+                drawText(canvas, "READY TO HATCH!", centerX, centerY - 8f, COLOR_GREEN, 15f, sansBoldTypeface, Paint.Align.CENTER)
+                drawText(canvas, "Take a few steps", centerX, centerY + 14f, COLOR_TEXT_SECONDARY, 12f, sansTypeface, Paint.Align.CENTER)
+            } else {
+                val mainY = if (booster != null) centerY - 18f else centerY - 8f
+                val subY = if (booster != null) centerY + 4f else centerY + 14f
+                drawText(
+                    canvas,
+                    "HATCH IN ~%,d STEPS".format(Locale.US, steps),
+                    centerX,
+                    mainY,
+                    COLOR_CYAN,
+                    15f,
+                    sansBoldTypeface,
+                    Paint.Align.CENTER
+                )
+                drawText(
+                    canvas,
+                    "$cycles egg cycle${if (cycles == 1) "" else "s"} left",
+                    centerX,
+                    subY,
+                    COLOR_TEXT_SECONDARY,
+                    12f,
+                    monoTypeface,
+                    Paint.Align.CENTER
+                )
+                if (booster != null) {
+                    drawText(
+                        canvas,
+                        "2\u00D7 speed ($booster)",
+                        centerX,
+                        centerY + 26f,
+                        COLOR_GREEN,
+                        12f,
+                        sansBoldTypeface,
+                        Paint.Align.CENTER
+                    )
+                }
+            }
             fillPaint.color = COLOR_BORDER
             canvas.drawRect(334f, 373f, 620f, 374.5f, fillPaint)
+            val eggFooter = if (booster != null) "256 steps/cycle \u00B7 Emerald 2\u00D7" else "256 steps/cycle"
+            drawText(canvas, eggFooter, 336f, 398f, COLOR_TEXT_MUTED, 11f, sansTypeface, Paint.Align.LEFT)
             return
         }
 
@@ -942,29 +1004,36 @@ object HudCanvasRenderer {
         canvas.drawRect(334f, 373f, 620f, 374.5f, fillPaint)
 
         val totalBaseY = 398f
-        if (profile.appliedAbility != null) {
-            drawText(
-                canvas,
-                "Ability: ${profile.appliedAbility.displayName}",
-                336f,
-                totalBaseY,
-                COLOR_CYAN,
-                12f,
-                sansBoldTypeface,
-                Paint.Align.LEFT
-            )
-        } else {
-            drawText(
-                canvas,
-                "1\u00D7 neutral types hidden",
-                336f,
-                totalBaseY,
-                COLOR_TEXT_MUTED,
-                11f,
-                sansTypeface,
-                Paint.Align.LEFT
-            )
+        val abilityName = profile.appliedAbility?.displayName
+            ?: Gen3AbilityTable.getAbilityName(activeMon.speciesId, activeMon.abilitySlot)
+        val itemName = Gen3ItemTable.getName(activeMon.heldItem)
+        val leftText = if (abilityName != null) "Ability: $abilityName" else "1\u00D7 neutral types hidden"
+        val leftColor = when {
+            profile.appliedAbility != null -> COLOR_CYAN
+            abilityName != null -> COLOR_TEXT_SECONDARY
+            else -> COLOR_TEXT_MUTED
         }
+        val leftTf = if (abilityName != null) sansBoldTypeface else sansTypeface
+
+        val isWildMon = state.selectedTab == HudSessionState.WILD_TAB && state.battleKind == BattleKind.WILD
+        val rightText = itemName?.let { if (isWildMon) "\u2605 Item: $it" else "Item: $it" }
+        val rightColor = if (isWildMon) COLOR_GOLD else COLOR_AMBER
+
+        var footerSize = 11.5f
+        val maxFooterWidth = 280f
+        if (rightText != null) {
+            while (footerSize > 9f) {
+                textPaint.textSize = footerSize
+                textPaint.typeface = leftTf
+                val lw = textPaint.measureText(leftText)
+                textPaint.typeface = sansBoldTypeface
+                val rw = textPaint.measureText(rightText)
+                if (lw + rw + 10f <= maxFooterWidth) break
+                footerSize -= 0.5f
+            }
+            drawText(canvas, rightText, 616f, totalBaseY, rightColor, footerSize, sansBoldTypeface, Paint.Align.RIGHT)
+        }
+        drawText(canvas, leftText, 336f, totalBaseY, leftColor, footerSize, leftTf, Paint.Align.LEFT)
     }
 
     private fun drawGridBand(

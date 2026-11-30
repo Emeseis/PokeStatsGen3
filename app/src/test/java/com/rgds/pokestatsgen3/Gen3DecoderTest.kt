@@ -352,4 +352,56 @@ class Gen3DecoderTest {
         assertTrue(snap.feebasSeedValid)
         assertEquals(12345, snap.feebasSeed)
     }
+
+    @Test
+    fun decodesHeldItemAndFriendshipEggCyclesFromGrowthSubstruct() {
+        val raw = ByteArray(Gen3Decoder.MON_SIZE)
+        val pid = 0L // selector 0 -> substruct order [0, 1, 2, 3]
+        val otId = 1L
+        val key = pid xor otId
+
+        fun putLe32(off: Int, value: Long) {
+            raw[off] = (value and 0xFFL).toByte()
+            raw[off + 1] = ((value ushr 8) and 0xFFL).toByte()
+            raw[off + 2] = ((value ushr 16) and 0xFFL).toByte()
+            raw[off + 3] = ((value ushr 24) and 0xFFL).toByte()
+        }
+
+        fun putLe16(off: Int, value: Int) {
+            raw[off] = (value and 0xFF).toByte()
+            raw[off + 1] = ((value ushr 8) and 0xFF).toByte()
+        }
+
+        putLe32(0, pid)
+        putLe32(4, otId)
+        raw[18] = 2 // English
+        raw[19] = 0x04 // isEgg flag
+        raw[84] = 5 // level
+
+        val speciesId = 280 // Torchic
+        val heldItem = 197 // Lucky Egg
+        val eggCycles = 19
+
+        val ss = Array(4) { LongArray(3) }
+        ss[0][0] = (speciesId.toLong() and 0xFFFFL) or ((heldItem.toLong() and 0xFFFFL) shl 16)
+        ss[0][2] = (eggCycles.toLong() and 0xFFL) shl 8
+        ss[3][1] = (1L shl 30) or (1L shl 31) // isEgg bit + abilitySlot=1
+
+        var checksum = 0L
+        for (s in 0 until 4) {
+            for (i in 0 until 3) {
+                val w = ss[s][i]
+                checksum += (w and 0xFFFFL) + ((w ushr 16) and 0xFFFFL)
+                putLe32(32 + s * 12 + i * 4, w xor key)
+            }
+        }
+        putLe16(28, (checksum and 0xFFFFL).toInt())
+
+        val decoded = Gen3Decoder.decodePokemon(raw, 0)!!
+        assertTrue(decoded.isEgg)
+        assertEquals(speciesId, decoded.speciesId)
+        assertEquals(heldItem, decoded.heldItem)
+        assertEquals(eggCycles, decoded.friendship)
+        assertEquals(1, decoded.abilitySlot)
+    }
 }

@@ -460,5 +460,11 @@ class HudSessionStateTest {
         // Reset clears back to NONE
         state.resetForNewGame()
         assertEquals(BattleKind.NONE, state.lastBattleKind)
+
+        // applyPreferences + resetForNewGame(preservePreferences = true) preserves user toggles
+        state.applyPreferences(autoMode = false, repel = RepelMode.PREVIEW)
+        state.resetForNewGame(preservePreferences = true)
+        assertFalse(state.autoModeEnabled)
+        assertEquals(RepelMode.PREVIEW, state.repelMode)
     }
 }

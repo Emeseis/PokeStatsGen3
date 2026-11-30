@@ -55,7 +55,8 @@ data class DecodedPokemon(
     val isEgg: Boolean,
     val checksumValid: Boolean,
     val abilitySlot: Int = 0,
-    val heldItem: Int = 0
+    val heldItem: Int = 0,
+    val friendship: Int = 0
 ) {
     val pidHex: String get() = "%08X".format(personality)
 }
@@ -319,7 +320,8 @@ object Gen3Decoder {
             isEgg = isEgg,
             checksumValid = true,
             abilitySlot = abilitySlot,
-            heldItem = ((ss[0][0] ushr 16) and 0xFFFFL).toInt()
+            heldItem = ((ss[0][0] ushr 16) and 0xFFFFL).toInt(),
+            friendship = ((ss[0][2] ushr 8) and 0xFFL).toInt()
         )
     }
 

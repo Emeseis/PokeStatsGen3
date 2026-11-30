@@ -67,17 +67,24 @@ class HudSessionState(
     private var fishingStickyX = 0
     private var fishingStickyY = 0
 
-    fun resetForNewGame() {
+    fun applyPreferences(autoMode: Boolean, repel: RepelMode) {
+        autoModeEnabled = autoMode
+        repelMode = repel
+    }
+
+    fun resetForNewGame(preservePreferences: Boolean = false) {
         selectedTab = DEFAULT_TAB
         lastPartyTab = DEFAULT_TAB
-        autoModeEnabled = DEFAULT_AUTO_MODE
+        if (!preservePreferences) {
+            autoModeEnabled = DEFAULT_AUTO_MODE
+            repelMode = RepelMode.AUTO
+        }
         selectedEnemyIndex = 0
         inBattle = false
         currentMapValid = false
         currentMapGroup = -1
         currentMapNum = -1
         selectedEncounterMethod = null
-        repelMode = RepelMode.AUTO
         lastBattleKind = BattleKind.NONE
         lastParty = List(Gen3Decoder.PARTY_SIZE) { null }
         partyMissingTicks.fill(0)

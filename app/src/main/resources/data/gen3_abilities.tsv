@@ -1,0 +1,387 @@
+# speciesId	ability0	ability1
+1	Overgrow	Overgrow
+2	Overgrow	Overgrow
+3	Overgrow	Overgrow
+4	Blaze	Blaze
+5	Blaze	Blaze
+6	Blaze	Blaze
+7	Torrent	Torrent
+8	Torrent	Torrent
+9	Torrent	Torrent
+10	Shield Dust	Shield Dust
+11	Shed Skin	Shed Skin
+12	Compound Eyes	Compound Eyes
+13	Shield Dust	Shield Dust
+14	Shed Skin	Shed Skin
+15	Swarm	Swarm
+16	Keen Eye	Keen Eye
+17	Keen Eye	Keen Eye
+18	Keen Eye	Keen Eye
+19	Run Away	Guts
+20	Run Away	Guts
+21	Keen Eye	Keen Eye
+22	Keen Eye	Keen Eye
+23	Intimidate	Shed Skin
+24	Intimidate	Shed Skin
+25	Static	Static
+26	Static	Static
+27	Sand Veil	Sand Veil
+28	Sand Veil	Sand Veil
+29	Poison Point	Poison Point
+30	Poison Point	Poison Point
+31	Poison Point	Poison Point
+32	Poison Point	Poison Point
+33	Poison Point	Poison Point
+34	Poison Point	Poison Point
+35	Cute Charm	Cute Charm
+36	Cute Charm	Cute Charm
+37	Flash Fire	Flash Fire
+38	Flash Fire	Flash Fire
+39	Cute Charm	Cute Charm
+40	Cute Charm	Cute Charm
+41	Inner Focus	Inner Focus
+42	Inner Focus	Inner Focus
+43	Chlorophyll	Chlorophyll
+44	Chlorophyll	Chlorophyll
+45	Chlorophyll	Chlorophyll
+46	Effect Spore	Effect Spore
+47	Effect Spore	Effect Spore
+48	Compound Eyes	Compound Eyes
+49	Shield Dust	Shield Dust
+50	Sand Veil	Arena Trap
+51	Sand Veil	Arena Trap
+52	Pickup	Pickup
+53	Limber	Limber
+54	Damp	Cloud Nine
+55	Damp	Cloud Nine
+56	Vital Spirit	Vital Spirit
+57	Vital Spirit	Vital Spirit
+58	Intimidate	Flash Fire
+59	Intimidate	Flash Fire
+60	Water Absorb	Damp
+61	Water Absorb	Damp
+62	Water Absorb	Damp
+63	Synchronize	Inner Focus
+64	Synchronize	Inner Focus
+65	Synchronize	Inner Focus
+66	Guts	Guts
+67	Guts	Guts
+68	Guts	Guts
+69	Chlorophyll	Chlorophyll
+70	Chlorophyll	Chlorophyll
+71	Chlorophyll	Chlorophyll
+72	Clear Body	Liquid Ooze
+73	Clear Body	Liquid Ooze
+74	Rock Head	Sturdy
+75	Rock Head	Sturdy
+76	Rock Head	Sturdy
+77	Run Away	Flash Fire
+78	Run Away	Flash Fire
+79	Oblivious	Own Tempo
+80	Oblivious	Own Tempo
+81	Magnet Pull	Sturdy
+82	Magnet Pull	Sturdy
+83	Keen Eye	Inner Focus
+84	Run Away	Early Bird
+85	Run Away	Early Bird
+86	Thick Fat	Thick Fat
+87	Thick Fat	Thick Fat
+88	Stench	Sticky Hold
+89	Stench	Sticky Hold
+90	Shell Armor	Shell Armor
+91	Shell Armor	Shell Armor
+92	Levitate	Levitate
+93	Levitate	Levitate
+94	Levitate	Levitate
+95	Rock Head	Sturdy
+96	Insomnia	Insomnia
+97	Insomnia	Insomnia
+98	Hyper Cutter	Shell Armor
+99	Hyper Cutter	Shell Armor
+100	Soundproof	Static
+101	Soundproof	Static
+102	Chlorophyll	Chlorophyll
+103	Chlorophyll	Chlorophyll
+104	Rock Head	Lightning Rod
+105	Rock Head	Lightning Rod
+106	Limber	Limber
+107	Keen Eye	Keen Eye
+108	Own Tempo	Oblivious
+109	Levitate	Levitate
+110	Levitate	Levitate
+111	Lightning Rod	Rock Head
+112	Lightning Rod	Rock Head
+113	Natural Cure	Serene Grace
+114	Chlorophyll	Chlorophyll
+115	Early Bird	Early Bird
+116	Swift Swim	Swift Swim
+117	Poison Point	Poison Point
+118	Swift Swim	Water Veil
+119	Swift Swim	Water Veil
+120	Illuminate	Natural Cure
+121	Illuminate	Natural Cure
+122	Soundproof	Soundproof
+123	Swarm	Swarm
+124	Oblivious	Oblivious
+125	Static	Static
+126	Flame Body	Flame Body
+127	Hyper Cutter	Hyper Cutter
+128	Intimidate	Intimidate
+129	Swift Swim	Swift Swim
+130	Intimidate	Intimidate
+131	Water Absorb	Shell Armor
+132	Limber	Limber
+133	Run Away	Run Away
+134	Water Absorb	Water Absorb
+135	Volt Absorb	Volt Absorb
+136	Flash Fire	Flash Fire
+137	Trace	Trace
+138	Swift Swim	Shell Armor
+139	Swift Swim	Shell Armor
+140	Swift Swim	Battle Armor
+141	Swift Swim	Battle Armor
+142	Rock Head	Pressure
+143	Immunity	Thick Fat
+144	Pressure	Pressure
+145	Pressure	Pressure
+146	Pressure	Pressure
+147	Shed Skin	Shed Skin
+148	Shed Skin	Shed Skin
+149	Inner Focus	Inner Focus
+150	Pressure	Pressure
+151	Synchronize	Synchronize
+152	Overgrow	Overgrow
+153	Overgrow	Overgrow
+154	Overgrow	Overgrow
+155	Blaze	Blaze
+156	Blaze	Blaze
+157	Blaze	Blaze
+158	Torrent	Torrent
+159	Torrent	Torrent
+160	Torrent	Torrent
+161	Run Away	Keen Eye
+162	Run Away	Keen Eye
+163	Insomnia	Keen Eye
+164	Insomnia	Keen Eye
+165	Swarm	Early Bird
+166	Swarm	Early Bird
+167	Swarm	Insomnia
+168	Swarm	Insomnia
+169	Inner Focus	Inner Focus
+170	Volt Absorb	Illuminate
+171	Volt Absorb	Illuminate
+172	Static	Static
+173	Cute Charm	Cute Charm
+174	Cute Charm	Cute Charm
+175	Hustle	Serene Grace
+176	Hustle	Serene Grace
+177	Synchronize	Early Bird
+178	Synchronize	Early Bird
+179	Static	Static
+180	Static	Static
+181	Static	Static
+182	Chlorophyll	Chlorophyll
+183	Thick Fat	Huge Power
+184	Thick Fat	Huge Power
+185	Sturdy	Rock Head
+186	Water Absorb	Damp
+187	Chlorophyll	Chlorophyll
+188	Chlorophyll	Chlorophyll
+189	Chlorophyll	Chlorophyll
+190	Run Away	Pickup
+191	Chlorophyll	Chlorophyll
+192	Chlorophyll	Chlorophyll
+193	Speed Boost	Compound Eyes
+194	Damp	Water Absorb
+195	Damp	Water Absorb
+196	Synchronize	Synchronize
+197	Synchronize	Synchronize
+198	Insomnia	Insomnia
+199	Oblivious	Own Tempo
+200	Levitate	Levitate
+201	Levitate	Levitate
+202	Shadow Tag	Shadow Tag
+203	Inner Focus	Early Bird
+204	Sturdy	Sturdy
+205	Sturdy	Sturdy
+206	Serene Grace	Run Away
+207	Hyper Cutter	Sand Veil
+208	Rock Head	Sturdy
+209	Intimidate	Run Away
+210	Intimidate	Intimidate
+211	Poison Point	Swift Swim
+212	Swarm	Swarm
+213	Sturdy	Sturdy
+214	Swarm	Guts
+215	Inner Focus	Keen Eye
+216	Pickup	Pickup
+217	Guts	Guts
+218	Magma Armor	Flame Body
+219	Magma Armor	Flame Body
+220	Oblivious	Oblivious
+221	Oblivious	Oblivious
+222	Hustle	Natural Cure
+223	Hustle	Hustle
+224	Suction Cups	Suction Cups
+225	Vital Spirit	Hustle
+226	Swift Swim	Water Absorb
+227	Keen Eye	Sturdy
+228	Early Bird	Flash Fire
+229	Early Bird	Flash Fire
+230	Swift Swim	Swift Swim
+231	Pickup	Pickup
+232	Sturdy	Sturdy
+233	Trace	Trace
+234	Intimidate	Intimidate
+235	Own Tempo	Own Tempo
+236	Guts	Guts
+237	Intimidate	Intimidate
+238	Oblivious	Oblivious
+239	Static	Static
+240	Flame Body	Flame Body
+241	Thick Fat	Thick Fat
+242	Natural Cure	Serene Grace
+243	Pressure	Pressure
+244	Pressure	Pressure
+245	Pressure	Pressure
+246	Guts	Guts
+247	Shed Skin	Shed Skin
+248	Sand Stream	Sand Stream
+249	Pressure	Pressure
+250	Pressure	Pressure
+251	Natural Cure	Natural Cure
+277	Overgrow	Overgrow
+278	Overgrow	Overgrow
+279	Overgrow	Overgrow
+280	Blaze	Blaze
+281	Blaze	Blaze
+282	Blaze	Blaze
+283	Torrent	Torrent
+284	Torrent	Torrent
+285	Torrent	Torrent
+286	Run Away	Run Away
+287	Intimidate	Intimidate
+288	Pickup	Pickup
+289	Pickup	Pickup
+290	Shield Dust	Shield Dust
+291	Shed Skin	Shed Skin
+292	Swarm	Swarm
+293	Shed Skin	Shed Skin
+294	Shield Dust	Shield Dust
+295	Swift Swim	Rain Dish
+296	Swift Swim	Rain Dish
+297	Swift Swim	Rain Dish
+298	Chlorophyll	Early Bird
+299	Chlorophyll	Early Bird
+300	Chlorophyll	Early Bird
+301	Compound Eyes	Compound Eyes
+302	Speed Boost	Speed Boost
+303	Wonder Guard	Wonder Guard
+304	Guts	Guts
+305	Guts	Guts
+306	Effect Spore	Effect Spore
+307	Effect Spore	Effect Spore
+308	Own Tempo	Own Tempo
+309	Keen Eye	Keen Eye
+310	Keen Eye	Keen Eye
+311	Swift Swim	Swift Swim
+312	Intimidate	Intimidate
+313	Water Veil	Oblivious
+314	Water Veil	Oblivious
+315	Cute Charm	Cute Charm
+316	Cute Charm	Cute Charm
+317	Color Change	Color Change
+318	Levitate	Levitate
+319	Levitate	Levitate
+320	Sturdy	Magnet Pull
+321	White Smoke	White Smoke
+322	Keen Eye	Keen Eye
+323	Oblivious	Oblivious
+324	Oblivious	Oblivious
+325	Swift Swim	Swift Swim
+326	Hyper Cutter	Shell Armor
+327	Hyper Cutter	Shell Armor
+328	Swift Swim	Swift Swim
+329	Marvel Scale	Marvel Scale
+330	Rough Skin	Rough Skin
+331	Rough Skin	Rough Skin
+332	Hyper Cutter	Arena Trap
+333	Levitate	Levitate
+334	Levitate	Levitate
+335	Thick Fat	Guts
+336	Thick Fat	Guts
+337	Static	Lightning Rod
+338	Static	Lightning Rod
+339	Oblivious	Oblivious
+340	Magma Armor	Magma Armor
+341	Thick Fat	Thick Fat
+342	Thick Fat	Thick Fat
+343	Thick Fat	Thick Fat
+344	Sand Veil	Sand Veil
+345	Sand Veil	Sand Veil
+346	Inner Focus	Inner Focus
+347	Inner Focus	Inner Focus
+348	Levitate	Levitate
+349	Levitate	Levitate
+350	Thick Fat	Huge Power
+351	Thick Fat	Own Tempo
+352	Thick Fat	Own Tempo
+353	Plus	Plus
+354	Minus	Minus
+355	Hyper Cutter	Intimidate
+356	Pure Power	Pure Power
+357	Pure Power	Pure Power
+358	Natural Cure	Natural Cure
+359	Natural Cure	Natural Cure
+360	Shadow Tag	Shadow Tag
+361	Levitate	Levitate
+362	Pressure	Pressure
+363	Natural Cure	Poison Point
+364	Truant	Truant
+365	Vital Spirit	Vital Spirit
+366	Truant	Truant
+367	Liquid Ooze	Sticky Hold
+368	Liquid Ooze	Sticky Hold
+369	Chlorophyll	Chlorophyll
+370	Soundproof	Soundproof
+371	Soundproof	Soundproof
+372	Soundproof	Soundproof
+373	Shell Armor	Shell Armor
+374	Swift Swim	Swift Swim
+375	Swift Swim	Swift Swim
+376	Pressure	Pressure
+377	Insomnia	Insomnia
+378	Insomnia	Insomnia
+379	Shed Skin	Shed Skin
+380	Immunity	Immunity
+381	Swift Swim	Rock Head
+382	Sturdy	Rock Head
+383	Sturdy	Rock Head
+384	Sturdy	Rock Head
+385	Forecast	Forecast
+386	Illuminate	Swarm
+387	Oblivious	Oblivious
+388	Suction Cups	Suction Cups
+389	Suction Cups	Suction Cups
+390	Battle Armor	Battle Armor
+391	Battle Armor	Battle Armor
+392	Synchronize	Trace
+393	Synchronize	Trace
+394	Synchronize	Trace
+395	Rock Head	Rock Head
+396	Rock Head	Rock Head
+397	Intimidate	Intimidate
+398	Clear Body	Clear Body
+399	Clear Body	Clear Body
+400	Clear Body	Clear Body
+401	Clear Body	Clear Body
+402	Clear Body	Clear Body
+403	Clear Body	Clear Body
+404	Drizzle	Drizzle
+405	Drought	Drought
+406	Air Lock	Air Lock
+407	Levitate	Levitate
+408	Levitate	Levitate
+409	Serene Grace	Serene Grace
+410	Pressure	Pressure
+411	Levitate	Levitate

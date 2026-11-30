@@ -35,7 +35,11 @@ object Gen3Pokedex {
 data class RoamerAlert(
     val speciesId: Int,
     val speciesName: String,
-    val level: Int
+    val level: Int,
+    val mapGroup: Int = -1,
+    val mapNum: Int = -1,
+    val mapName: String? = null,
+    val isOnCurrentMap: Boolean = true
 )
 
 data class SwarmInfo(
@@ -59,7 +63,8 @@ data class EncounterModifiers(
     val dexSeen: ByteArray = ByteArray(0),
     val roamerHere: RoamerAlert? = null,
     val swarmHere: SwarmInfo? = null,
-    val feebasRadar: FeebasRadarState? = null
+    val feebasRadar: FeebasRadarState? = null,
+    val activeRoamer: RoamerAlert? = roamerHere
 ) {
     val isRepelActive: Boolean
         get() = repelLevel != null && when (repelMode) {
@@ -88,20 +93,31 @@ data class EncounterModifiers(
             val mapGroup = validSnapshot?.mapGroup ?: -1
             val mapNum = validSnapshot?.mapNum ?: -1
 
-            val roamerHere = if (validSnapshot != null &&
-                validSnapshot.roamerActive &&
-                validSnapshot.roamerMapGroup == mapGroup &&
-                validSnapshot.roamerMapNum == mapNum &&
-                SpeciesTable.isValidSpecies(validSnapshot.roamerSpecies)
+            val activeRoamer = if (snapshot != null &&
+                snapshot.roamerActive &&
+                SpeciesTable.isValidSpecies(snapshot.roamerSpecies)
             ) {
+                val roamerMapName = Gen3EncounterDatabase.getMap(
+                    version,
+                    snapshot.roamerMapGroup,
+                    snapshot.roamerMapNum
+                )?.mapName ?: "Map ${snapshot.roamerMapGroup}:${snapshot.roamerMapNum}"
+                val onCurrentMap = validSnapshot != null &&
+                    snapshot.roamerMapGroup == mapGroup &&
+                    snapshot.roamerMapNum == mapNum
                 RoamerAlert(
-                    speciesId = validSnapshot.roamerSpecies,
-                    speciesName = SpeciesTable.getName(validSnapshot.roamerSpecies),
-                    level = validSnapshot.roamerLevel
+                    speciesId = snapshot.roamerSpecies,
+                    speciesName = SpeciesTable.getName(snapshot.roamerSpecies),
+                    level = snapshot.roamerLevel,
+                    mapGroup = snapshot.roamerMapGroup,
+                    mapNum = snapshot.roamerMapNum,
+                    mapName = roamerMapName,
+                    isOnCurrentMap = onCurrentMap
                 )
             } else {
                 null
             }
+            val roamerHere = if (activeRoamer?.isOnCurrentMap == true) activeRoamer else null
 
             val swarmHere = if (validSnapshot != null &&
                 validSnapshot.outbreakActive &&
@@ -149,7 +165,8 @@ data class EncounterModifiers(
                 dexSeen = snapshot?.dexSeen ?: ByteArray(0),
                 roamerHere = roamerHere,
                 swarmHere = swarmHere,
-                feebasRadar = feebasRadar
+                feebasRadar = feebasRadar,
+                activeRoamer = activeRoamer
             )
         }
     }
@@ -192,6 +209,7 @@ data class ResolvedMapMethod(
     val caughtCount: Int = 0,
     val dexTotalCount: Int = entries.size,
     val roamerAlert: RoamerAlert? = null,
+    val activeRoamer: RoamerAlert? = roamerAlert,
     val feebasRadar: FeebasRadarState? = null,
     val swarmActive: Boolean = false
 )
@@ -247,6 +265,7 @@ object Gen3EncounterResolver {
                 repelSteps = modifiers.repelSteps,
                 dexValid = modifiers.dexValid,
                 roamerAlert = modifiers.roamerHere,
+                activeRoamer = modifiers.activeRoamer,
                 feebasRadar = modifiers.feebasRadar
             )
         }
@@ -437,6 +456,7 @@ object Gen3EncounterResolver {
             caughtCount = caughtCount,
             dexTotalCount = dexTotalCount,
             roamerAlert = modifiers.roamerHere,
+            activeRoamer = modifiers.activeRoamer,
             feebasRadar = modifiers.feebasRadar,
             swarmActive = swarmInfo != null
         )

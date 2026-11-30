@@ -43,6 +43,7 @@ object PokeStatsHudDaemon {
     private var lastGameCode = ""
 
     private val sessionState = HudSessionState()
+    private val preferences = HudPreferences()
     private var activeBrightnessMode = BrightnessMode.DIM
     private var brightnessMode = BrightnessMode.DIM
 
@@ -87,6 +88,10 @@ object PokeStatsHudDaemon {
             Typeface::class.java.getMethod("loadPreinstalledSystemFontMap").invoke(null)
         }
         binaryPath = args[0]
+        val prefs = preferences.load()
+        activeBrightnessMode = prefs.brightnessMode
+        brightnessMode = prefs.brightnessMode
+        sessionState.applyPreferences(prefs.autoModeEnabled, prefs.repelMode)
         memoryReader = MemoryReader(binaryPath, useSu = false)
         touchGrabber = TouchGrabber(
             binaryPath = binaryPath,
@@ -257,11 +262,17 @@ object PokeStatsHudDaemon {
                 snapshot = activeSnapshot
             )
             val resolvedMap = Gen3EncounterResolver.resolve(mapTable, stateSnapshot.selectedEncounterMethod, modifiers)
+            val enemy = stateSnapshot.enemy
+            val enemyDexStatus = if (enemy != null && !enemy.isEgg && activeSnapshot.dexValid) {
+                Gen3Pokedex.getStatus(enemy.speciesId, true, activeSnapshot.dexOwned, activeSnapshot.dexSeen)
+            } else {
+                DexStatus.UNKNOWN
+            }
             val uiState = OverlayUiState(
                 gameShortName = activeGame.shortName,
                 selectedTab = stateSnapshot.selectedTab,
                 party = stateSnapshot.party,
-                enemy = stateSnapshot.enemy,
+                enemy = enemy,
                 autoModeEnabled = stateSnapshot.autoModeEnabled,
                 brightnessMode = brightnessMode,
                 activeBrightnessMode = activeBrightnessMode,
@@ -272,7 +283,8 @@ object PokeStatsHudDaemon {
                 inBattle = stateSnapshot.inBattle,
                 mapValid = stateSnapshot.mapValid,
                 mapState = resolvedMap,
-                battleKind = stateSnapshot.battleKind
+                battleKind = stateSnapshot.battleKind,
+                enemyDexStatus = enemyDexStatus
             )
             lastState = uiState
             showAndRenderHud(uiState)
@@ -293,7 +305,7 @@ object PokeStatsHudDaemon {
         detectedGame = null
         gameIdentifiedByRom = false
         synchronized(lock) {
-            sessionState.resetForNewGame()
+            sessionState.resetForNewGame(preservePreferences = true)
             clearDismissedState()
         }
         lastRomPath = romPath
@@ -371,7 +383,7 @@ object PokeStatsHudDaemon {
         lastGameVersion = Gen3Version.UNKNOWN
         lastState = null
         activePollTicks = 0
-        sessionState.resetForNewGame()
+        sessionState.resetForNewGame(preservePreferences = true)
         brightnessMode = activeBrightnessMode
         if (hudVisible || shouldRestore) {
             hideHud(restoreBacklight = shouldRestore)
@@ -478,8 +490,14 @@ object PokeStatsHudDaemon {
             when (action) {
                 is HudAction.SelectTab -> sessionState.selectTab(action.index)
                 is HudAction.SelectEncounterMethod -> sessionState.selectEncounterMethod(action.method)
-                HudAction.CycleRepelMode -> sessionState.cycleRepelMode()
-                HudAction.ToggleAutoMode -> sessionState.toggleAutoMode()
+                HudAction.CycleRepelMode -> {
+                    sessionState.cycleRepelMode()
+                    preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
+                }
+                HudAction.ToggleAutoMode -> {
+                    sessionState.toggleAutoMode()
+                    preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
+                }
                 HudAction.CycleBrightness -> {
                     activeBrightnessMode = if (activeBrightnessMode == BrightnessMode.SYNC) {
                         BrightnessMode.DIM
@@ -488,6 +506,7 @@ object PokeStatsHudDaemon {
                     }
                     brightnessMode = activeBrightnessMode
                     backlightController.sync(brightnessMode, overlayVisible = true)
+                    preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
                 }
                 HudAction.Sleep -> {
                     brightnessMode = BrightnessMode.SLEEP
@@ -523,9 +542,15 @@ object PokeStatsHudDaemon {
                 snapshot = snap
             )
             val updatedMapState = Gen3EncounterResolver.resolve(lastMapTable, sessionState.selectedEncounterMethod, modifiers)
+            val enemy = sessionState.currentEnemy
+            val enemyDexStatus = if (enemy != null && !enemy.isEgg && snap?.dexValid == true) {
+                Gen3Pokedex.getStatus(enemy.speciesId, true, snap.dexOwned, snap.dexSeen)
+            } else {
+                DexStatus.UNKNOWN
+            }
             val updated = state.copy(
                 selectedTab = sessionState.selectedTab,
-                enemy = sessionState.currentEnemy,
+                enemy = enemy,
                 autoModeEnabled = sessionState.autoModeEnabled,
                 brightnessMode = brightnessMode,
                 activeBrightnessMode = activeBrightnessMode,
@@ -535,7 +560,8 @@ object PokeStatsHudDaemon {
                 inBattle = sessionState.inBattle,
                 mapValid = sessionState.currentMapValid,
                 mapState = updatedMapState,
-                battleKind = sessionState.lastBattleKind
+                battleKind = sessionState.lastBattleKind,
+                enemyDexStatus = enemyDexStatus
             )
             lastState = updated
             showAndRenderHud(updated)

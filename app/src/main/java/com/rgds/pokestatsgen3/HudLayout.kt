@@ -41,7 +41,8 @@ data class OverlayUiState(
     val inBattle: Boolean = false,
     val mapValid: Boolean = false,
     val mapState: ResolvedMapMethod? = null,
-    val battleKind: BattleKind = BattleKind.NONE
+    val battleKind: BattleKind = BattleKind.NONE,
+    val enemyDexStatus: DexStatus = DexStatus.UNKNOWN
 )
 
 sealed class HudAction {

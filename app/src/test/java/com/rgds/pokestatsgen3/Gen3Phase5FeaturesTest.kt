@@ -186,11 +186,14 @@ class Gen3Phase5FeaturesTest {
         assertEquals("Latios", resolved.roamerAlert!!.speciesName)
         assertTrue("\u2605 LATIOS HERE!" in resolved.activeBadges)
 
-        // Different map -> no alert
+        // Different map -> no current-map alert badge, but activeRoamer carries route info!
         val otherSnap = snap.copy(roamerMapNum = 17)
         val otherMods = EncounterModifiers.fromSession(Gen3Version.EMERALD, listOf(fakeMon(277, 15)), RepelMode.AUTO, 0, 0, otherSnap)
         val otherResolved = Gen3EncounterResolver.resolve(table101, EncounterMethod.WALK, otherMods)!!
         assertNull(otherResolved.roamerAlert)
+        assertNotNull(otherResolved.activeRoamer)
+        assertFalse(otherResolved.activeRoamer!!.isOnCurrentMap)
+        assertEquals("Route 102", otherResolved.activeRoamer!!.mapName)
         assertFalse(otherResolved.activeBadges.any { it.contains("HERE!") })
     }
 
