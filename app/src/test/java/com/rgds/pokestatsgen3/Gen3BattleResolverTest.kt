@@ -74,6 +74,7 @@ class Gen3BattleResolverTest {
         absentBattlerFlags: Int = 0,
         battlerPartyIndexes: IntArray = intArrayOf(0, 0, 0, 0),
         battlerPositions: IntArray = intArrayOf(0, 1, 2, 3),
+        monToSwitchIntoIds: IntArray = intArrayOf(6, 6, 6, 6),
         inBattleValid: Boolean = false,
         inBattle: Boolean = false
     ): MemorySnapshot {
@@ -94,6 +95,7 @@ class Gen3BattleResolverTest {
             absentBattlerFlags = absentBattlerFlags,
             battlerPartyIndexes = battlerPartyIndexes,
             battlerPositions = battlerPositions,
+            monToSwitchIntoIds = monToSwitchIntoIds,
             inBattleValid = inBattleValid,
             inBattle = inBattle
         )
@@ -265,5 +267,113 @@ class Gen3BattleResolverTest {
         val resolvedDouble = Gen3BattleResolver.resolve(trainerDouble, isJapanese = false)
         assertTrue(resolvedDouble.isDoubleBattle)
         assertEquals(BattleKind.TRAINER, resolvedDouble.battleKind)
+    }
+
+    @Test
+    fun previewsIncomingTrainerMonDuringShiftPromptWhenActiveFaints() {
+        val faintedSlot0 = buildValidMon(1L, speciesId = 288, level = 12, currentHp = 0) // Zigzagoon
+        val faintedSlot1 = buildValidMon(2L, speciesId = 286, level = 14, currentHp = 0) // Poochyena
+        val incomingSlot2 = buildValidMon(3L, speciesId = 392, level = 16, currentHp = 38) // Ralts
+        val snap = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to faintedSlot0, 1 to faintedSlot1, 2 to incomingSlot2),
+            battleTypeFlags = 0x8L, // BATTLE_TYPE_TRAINER
+            battlersCount = 2,
+            battlerPartyIndexes = intArrayOf(0, 0, 0, 0), // still pointing at fainted slot 0
+            monToSwitchIntoIds = intArrayOf(6, 2, 6, 6), // AI chose slot 2 for battler 1
+            inBattleValid = true,
+            inBattle = true
+        )
+
+        val resolved = Gen3BattleResolver.resolve(snap, isJapanese = false)
+        assertEquals(BattleKind.TRAINER, resolved.battleKind)
+        assertEquals(392, resolved.leftEnemy?.speciesId)
+        assertEquals(38, resolved.leftEnemy?.currentHp)
+    }
+
+    @Test
+    fun doesNotPreviewIncomingMonWhenActiveIsAliveOrNoValidReplacement() {
+        val aliveSlot0 = buildValidMon(1L, speciesId = 288, level = 12, currentHp = 10)
+        val incomingSlot1 = buildValidMon(2L, speciesId = 392, level = 16, currentHp = 38)
+
+        val stillAliveSnap = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to aliveSlot0, 1 to incomingSlot1),
+            battleTypeFlags = 0x8L,
+            battlersCount = 2,
+            battlerPartyIndexes = intArrayOf(0, 0, 0, 0),
+            monToSwitchIntoIds = intArrayOf(6, 1, 6, 6),
+            inBattleValid = true,
+            inBattle = true
+        )
+        assertEquals(288, Gen3BattleResolver.resolve(stillAliveSnap, isJapanese = false).leftEnemy?.speciesId)
+
+        val faintedSlot0 = buildValidMon(1L, speciesId = 288, level = 12, currentHp = 0)
+        val noSwitchSnap = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to faintedSlot0, 1 to incomingSlot1),
+            battleTypeFlags = 0x8L,
+            battlersCount = 2,
+            battlerPartyIndexes = intArrayOf(0, 0, 0, 0),
+            monToSwitchIntoIds = intArrayOf(6, 6, 6, 6),
+            inBattleValid = true,
+            inBattle = true
+        )
+        assertEquals(288, Gen3BattleResolver.resolve(noSwitchSnap, isJapanese = false).leftEnemy?.speciesId)
+
+        val wildSnap = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to faintedSlot0, 1 to incomingSlot1),
+            battleTypeFlags = 0x0L, // Wild battle
+            battlersCount = 2,
+            battlerPartyIndexes = intArrayOf(0, 0, 0, 0),
+            monToSwitchIntoIds = intArrayOf(6, 1, 6, 6),
+            inBattleValid = true,
+            inBattle = true
+        )
+        assertEquals(288, Gen3BattleResolver.resolve(wildSnap, isJapanese = false).leftEnemy?.speciesId)
+    }
+
+    @Test
+    fun previewsIncomingTrainerMonInDoubleBattleWithoutDuplicatingPartner() {
+        val faintedLeft = buildValidMon(1L, speciesId = 288, level = 12, currentHp = 0)
+        val aliveRight = buildValidMon(2L, speciesId = 283, level = 14, currentHp = 30)
+        val incomingSlot2 = buildValidMon(3L, speciesId = 277, level = 15, currentHp = 36)
+
+        val snap = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to faintedLeft, 1 to aliveRight, 2 to incomingSlot2),
+            battleTypeFlags = 0x9L, // DOUBLE | TRAINER
+            battlersCount = 4,
+            battlerPartyIndexes = intArrayOf(0, 0, 1, 1),
+            monToSwitchIntoIds = intArrayOf(6, 2, 6, 6),
+            inBattleValid = true,
+            inBattle = true
+        )
+        val resolved = Gen3BattleResolver.resolve(snap, isJapanese = false)
+        assertTrue(resolved.isDoubleBattle)
+        assertEquals(277, resolved.leftEnemy?.speciesId)
+        assertEquals(283, resolved.rightEnemy?.speciesId)
+
+        // Guard: if switch-in index ever collided with partner's active slot (1), ignore it
+        val dupSnap = snapshotWithEnemies(
+            enemyBytes = buildEnemyParty(0 to faintedLeft, 1 to aliveRight, 2 to incomingSlot2),
+            battleTypeFlags = 0x9L,
+            battlersCount = 4,
+            battlerPartyIndexes = intArrayOf(0, 0, 1, 1),
+            monToSwitchIntoIds = intArrayOf(6, 1, 6, 6),
+            inBattleValid = true,
+            inBattle = true
+        )
+        val dupResolved = Gen3BattleResolver.resolve(dupSnap, isJapanese = false)
+        assertEquals(288, dupResolved.leftEnemy?.speciesId)
+        assertEquals(283, dupResolved.rightEnemy?.speciesId)
+    }
+
+    @Test
+    fun parsesMonToSwitchIntoIdsFromSnapshotJson() {
+        val partyHex = "00".repeat(Gen3Decoder.MON_SIZE * Gen3Decoder.PARTY_SIZE)
+        val json = """{"status":"OK","pid":123,"gpspBase":"0x1000","gpspSize":706128,"romPath":"/r.gba","gameCode":"BPEE","partyCount":1,"seed0":0,"seed":0,"battleTypeFlags":8,"battlersCount":2,"absentBattlerFlags":0,"battlerPartyIndexes":"0,0,0,0","battlerPositions":"0,1,2,3","monToSwitchIntoIds":"6,2,6,6","partyHex":"$partyHex","enemyHex":"$partyHex"}"""
+        val snap = MemoryReader.parseSnapshotJson(json)
+        assertNotNull(snap)
+        assertEquals(6, snap!!.monToSwitchIntoIds[0])
+        assertEquals(2, snap.monToSwitchIntoIds[1])
+        assertEquals(6, snap.monToSwitchIntoIds[2])
+        assertEquals(6, snap.monToSwitchIntoIds[3])
     }
 }

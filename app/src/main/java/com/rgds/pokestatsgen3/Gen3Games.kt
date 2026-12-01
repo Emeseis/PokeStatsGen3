@@ -35,7 +35,10 @@ data class Gen3GameConfig(
     val roamerOffset: Int = 0,
     val roamerLocAddr: Int = 0,
     val outbreakOffset: Int = 0,
-    val feebasSeedOffset: Int = 0
+    val feebasSeedOffset: Int = 0,
+    val battleStructAddr: Int = 0,
+    val battleStructIsPtr: Boolean = false,
+    val monToSwitchIntoIdOffset: Int = 0
 )
 
 object Gen3Games {
@@ -64,7 +67,10 @@ object Gen3Games {
         roamerOffset = 0x31DC,
         roamerLocAddr = 0x0203BC86,
         outbreakOffset = 0x2B90,
-        feebasSeedOffset = 0x2E6A
+        feebasSeedOffset = 0x2E6A,
+        battleStructAddr = 0x0202449C,
+        battleStructIsPtr = true,
+        monToSwitchIntoIdOffset = 0x5C
     )
 
     private val FRLG_US_LAYOUT = Gen3GameConfig(
@@ -89,7 +95,10 @@ object Gen3Games {
         saveBlock2Addr = 0x0300500C,
         saveBlock2IsPtr = true,
         roamerOffset = 0x30D0,
-        roamerLocAddr = 0x0203F3AE
+        roamerLocAddr = 0x0203F3AE,
+        battleStructAddr = 0x02023FE8,
+        battleStructIsPtr = true,
+        monToSwitchIntoIdOffset = 0x5C
     )
 
     private val RS_US_LAYOUT = Gen3GameConfig(
@@ -116,7 +125,10 @@ object Gen3Games {
         roamerOffset = 0x3144,
         roamerLocAddr = 0x02039302,
         outbreakOffset = 0x2AFC,
-        feebasSeedOffset = 0x2DD6
+        feebasSeedOffset = 0x2DD6,
+        battleStructAddr = 0x02000000,
+        battleStructIsPtr = false,
+        monToSwitchIntoIdOffset = 0x16068
     )
 
     private val RS_EU_LAYOUT = Gen3GameConfig(
@@ -143,7 +155,10 @@ object Gen3Games {
         roamerOffset = 0x3144,
         roamerLocAddr = 0x02039302,
         outbreakOffset = 0x2AFC,
-        feebasSeedOffset = 0x2DD6
+        feebasSeedOffset = 0x2DD6,
+        battleStructAddr = 0x02000000,
+        battleStructIsPtr = false,
+        monToSwitchIntoIdOffset = 0x16068
     )
 
     private val EMERALD_JP_LAYOUT = Gen3GameConfig(
@@ -168,7 +183,10 @@ object Gen3Games {
         saveBlock2IsPtr = true,
         roamerOffset = 0x31DC,
         outbreakOffset = 0x2B90,
-        feebasSeedOffset = 0x2E6A
+        feebasSeedOffset = 0x2E6A,
+        battleStructAddr = 0x02024140,
+        battleStructIsPtr = true,
+        monToSwitchIntoIdOffset = 0x5C
     )
 
     private val RS_JP_LAYOUT = Gen3GameConfig(
@@ -192,7 +210,10 @@ object Gen3Games {
         saveBlock2IsPtr = false,
         roamerOffset = 0x3144,
         outbreakOffset = 0x2AFC,
-        feebasSeedOffset = 0x2DD6
+        feebasSeedOffset = 0x2DD6,
+        battleStructAddr = 0x02000000,
+        battleStructIsPtr = false,
+        monToSwitchIntoIdOffset = 0x16068
     )
 
     private val FRLG_JP_LAYOUT = Gen3GameConfig(
@@ -211,7 +232,10 @@ object Gen3Games {
         saveBlock1IsPtr = true,
         inBattleAddr = 0,
         repelVarOffset = 0x1040,
-        fluteFlagOffset = 0x0FE0
+        fluteFlagOffset = 0x0FE0,
+        battleStructAddr = 0x02023F48,
+        battleStructIsPtr = true,
+        monToSwitchIntoIdOffset = 0x5C
     )
 
     val uniqueLayouts: List<Gen3GameConfig> = listOf(

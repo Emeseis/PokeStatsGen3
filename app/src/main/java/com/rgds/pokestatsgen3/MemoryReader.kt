@@ -39,6 +39,7 @@ data class MemorySnapshot(
     val absentBattlerFlags: Int = 0,
     val battlerPartyIndexes: IntArray = intArrayOf(0, 0, 0, 0),
     val battlerPositions: IntArray = intArrayOf(0, 1, 2, 3),
+    val monToSwitchIntoIds: IntArray = intArrayOf(6, 6, 6, 6),
     val mapValid: Boolean = false,
     val mapGroup: Int = -1,
     val mapNum: Int = -1,
@@ -95,6 +96,7 @@ data class MemorySnapshot(
             absentBattlerFlags == other.absentBattlerFlags &&
             battlerPartyIndexes.contentEquals(other.battlerPartyIndexes) &&
             battlerPositions.contentEquals(other.battlerPositions) &&
+            monToSwitchIntoIds.contentEquals(other.monToSwitchIntoIds) &&
             mapValid == other.mapValid &&
             mapGroup == other.mapGroup &&
             mapNum == other.mapNum &&
@@ -144,6 +146,7 @@ data class MemorySnapshot(
         result = 31 * result + absentBattlerFlags
         result = 31 * result + battlerPartyIndexes.contentHashCode()
         result = 31 * result + battlerPositions.contentHashCode()
+        result = 31 * result + monToSwitchIntoIds.contentHashCode()
         result = 31 * result + mapValid.hashCode()
         result = 31 * result + mapGroup
         result = 31 * result + mapNum
@@ -194,7 +197,7 @@ class MemoryReader(
 
     @Synchronized
     fun readSnapshot(game: Gen3GameConfig): MemorySnapshot? {
-        val cmd = "SNAP %X %X %X %X %X %X %X %X %d %X %X %X %X %X %X %X %d %X %X %X %X".format(
+        val cmd = "SNAP %X %X %X %X %X %X %X %X %d %X %X %X %X %X %X %X %d %X %X %X %X %X %d %X".format(
             game.partyAddr,
             game.partyCountAddr,
             game.enemyAddr,
@@ -215,7 +218,10 @@ class MemoryReader(
             game.roamerOffset,
             game.roamerLocAddr,
             game.outbreakOffset,
-            game.feebasSeedOffset
+            game.feebasSeedOffset,
+            game.battleStructAddr,
+            if (game.battleStructIsPtr) 1 else 0,
+            game.monToSwitchIntoIdOffset
         )
         val line = sendCommand(cmd) ?: return null
         return parseSnapshotJson(line)
@@ -343,6 +349,7 @@ class MemoryReader(
                 absentBattlerFlags = extractJsonLong(json, "absentBattlerFlags")?.toInt() ?: 0,
                 battlerPartyIndexes = parseIntCsv(extractJsonString(json, "battlerPartyIndexes"), 4, IntArray(4)),
                 battlerPositions = parseIntCsv(extractJsonString(json, "battlerPositions"), 4, defaultPositions),
+                monToSwitchIntoIds = parseIntCsv(extractJsonString(json, "monToSwitchIntoIds"), 4, intArrayOf(6, 6, 6, 6)),
                 mapValid = extractJsonBoolean(json, "mapValid") ?: false,
                 mapGroup = extractJsonLong(json, "mapGroup")?.toInt() ?: -1,
                 mapNum = extractJsonLong(json, "mapNum")?.toInt() ?: -1,

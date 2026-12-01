@@ -72,14 +72,39 @@ object Gen3BattleResolver {
             )
         }
 
+        val isTrainerBattle = resolvedKind == BattleKind.TRAINER
         val isDouble = (snapshot.battleTypeFlags and BATTLE_TYPE_DOUBLE) != 0L && battlersCount >= MAX_BATTLERS
         val leftAbsent = isDouble && ((snapshot.absentBattlerFlags and (1 shl leftBattler)) != 0)
         val rightAbsent = isDouble && ((snapshot.absentBattlerFlags and (1 shl rightBattler)) != 0)
 
         if (isDouble) {
             val bothPresent = !leftAbsent && !rightAbsent && rawRightIdx != rawLeftIdx
-            val leftMon = if (!leftAbsent) enemyParty.getOrNull(rawLeftIdx) else null
-            val rightMon = if (!rightAbsent && rawRightIdx != rawLeftIdx) enemyParty.getOrNull(rawRightIdx) else null
+            val leftResolvedIdx = if (!leftAbsent) {
+                resolveActiveOrIncomingIndex(
+                    enemyParty = enemyParty,
+                    rawIdx = rawLeftIdx,
+                    battler = leftBattler,
+                    monToSwitchIntoIds = snapshot.monToSwitchIntoIds,
+                    isTrainerBattle = isTrainerBattle,
+                    excludedIdx = if (!rightAbsent) rawRightIdx else -1
+                )
+            } else {
+                -1
+            }
+            val rightResolvedIdx = if (!rightAbsent && rawRightIdx != rawLeftIdx) {
+                resolveActiveOrIncomingIndex(
+                    enemyParty = enemyParty,
+                    rawIdx = rawRightIdx,
+                    battler = rightBattler,
+                    monToSwitchIntoIds = snapshot.monToSwitchIntoIds,
+                    isTrainerBattle = isTrainerBattle,
+                    excludedIdx = leftResolvedIdx
+                )
+            } else {
+                -1
+            }
+            val leftMon = enemyParty.getOrNull(leftResolvedIdx)
+            val rightMon = if (rightResolvedIdx != leftResolvedIdx) enemyParty.getOrNull(rightResolvedIdx) else null
             return when {
                 bothPresent && (leftMon != null || rightMon != null) ->
                     ActiveEnemyState(leftMon, rightMon, isDoubleBattle = true, inBattle = true, battleKind = resolvedKind)
@@ -98,7 +123,14 @@ object Gen3BattleResolver {
             }
         }
 
-        val single = fallbackEnemy(enemyParty, rawLeftIdx)
+        val singleIdx = resolveActiveOrIncomingIndex(
+            enemyParty = enemyParty,
+            rawIdx = rawLeftIdx,
+            battler = leftBattler,
+            monToSwitchIntoIds = snapshot.monToSwitchIntoIds,
+            isTrainerBattle = isTrainerBattle
+        )
+        val single = enemyParty.getOrNull(singleIdx) ?: fallbackEnemy(enemyParty, rawLeftIdx)
         return ActiveEnemyState(
             leftEnemy = single,
             rightEnemy = null,
@@ -106,6 +138,27 @@ object Gen3BattleResolver {
             inBattle = single != null,
             battleKind = if (single != null) resolvedKind else BattleKind.NONE
         )
+    }
+
+    private fun resolveActiveOrIncomingIndex(
+        enemyParty: List<DecodedPokemon?>,
+        rawIdx: Int,
+        battler: Int,
+        monToSwitchIntoIds: IntArray,
+        isTrainerBattle: Boolean,
+        excludedIdx: Int = -1
+    ): Int {
+        val current = enemyParty.getOrNull(rawIdx)
+        if (isTrainerBattle && current != null && current.currentHp <= 0) {
+            val nextIdx = monToSwitchIntoIds.getOrNull(battler) ?: Gen3Decoder.PARTY_SIZE
+            if (nextIdx in 0 until Gen3Decoder.PARTY_SIZE && nextIdx != rawIdx && nextIdx != excludedIdx) {
+                val incoming = enemyParty.getOrNull(nextIdx)
+                if (incoming != null && incoming.currentHp > 0) {
+                    return nextIdx
+                }
+            }
+        }
+        return rawIdx
     }
 
     private fun findBattlerByPosition(

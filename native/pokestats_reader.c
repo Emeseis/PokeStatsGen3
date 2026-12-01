@@ -76,6 +76,9 @@ typedef struct {
     uint32_t roamer_loc_addr;
     uint32_t outbreak_offset;
     uint32_t feebas_seed_offset;
+    uint32_t battle_struct_addr;
+    uint8_t battle_struct_is_ptr;
+    uint32_t mon_to_switch_offset;
 } Gen3Layout;
 
 typedef struct {
@@ -93,6 +96,9 @@ typedef struct {
     uint32_t roamer_loc_addr;
     uint32_t outbreak_offset;
     uint32_t feebas_seed_offset;
+    uint32_t battle_struct_addr;
+    uint8_t battle_struct_is_ptr;
+    uint32_t mon_to_switch_offset;
 } OverworldQuery;
 
 typedef struct {
@@ -131,37 +137,44 @@ typedef struct {
 static const Gen3Layout LAYOUT_EMERALD_US = {
     "Emerald (USA/EU)", 0x020244ECU, 0x020244E9U, 0x02024744U, 0x03005D80U, 0x02020000U, 0x02022FECU, 0x0202406CU,
     0x03005D8CU, 1U, 0x030026F9U, 0x13DEU, 0x02037590U, 0x02037350U, 0x0203CE7CU, 0x1385U,
-    0x03005D90U, 1U, 0x31DCU, 0x0203BC86U, 0x2B90U, 0x2E6AU
+    0x03005D90U, 1U, 0x31DCU, 0x0203BC86U, 0x2B90U, 0x2E6AU,
+    0x0202449CU, 1U, 0x5CU
 };
 static const Gen3Layout LAYOUT_FRLG_US = {
     "FireRed/LeafGreen (USA/EU)", 0x02024284U, 0x02024029U, 0x0202402CU, 0x03004F50U, 0x02020000U, 0x02022B4CU, 0x02023BCCU,
     0x03005008U, 1U, 0x03003529U, 0x1040U, 0x02037078U, 0x02036E38U, 0x0203AD30U, 0x0FE0U,
-    0x0300500CU, 1U, 0x30D0U, 0x0203F3AEU, 0U, 0U
+    0x0300500CU, 1U, 0x30D0U, 0x0203F3AEU, 0U, 0U,
+    0x02023FE8U, 1U, 0x5CU
 };
 static const Gen3Layout LAYOUT_RS_US = {
     "Ruby/Sapphire (USA)", 0x03004360U, 0x03004350U, 0x030045C0U, 0x03004818U, 0x02020000U, 0x020239F8U, 0x02024A68U,
     0x02025734U, 0U, 0x03001BADU, 0x1380U, 0x0202E858U, 0x030048A0U, 0x0203855EU, 0x1329U,
-    0x02024EA4U, 0U, 0x3144U, 0x02039302U, 0x2AFCU, 0x2DD6U
+    0x02024EA4U, 0U, 0x3144U, 0x02039302U, 0x2AFCU, 0x2DD6U,
+    0x02000000U, 0U, 0x16068U
 };
 static const Gen3Layout LAYOUT_RS_EU = {
     "Ruby/Sapphire (EU)", 0x03004370U, 0x03004360U, 0x030045D0U, 0x03004828U, 0x02020000U, 0x020239F8U, 0x02024A68U,
     0x02025734U, 0U, 0x03001BADU, 0x1380U, 0x0202E858U, 0x030048B0U, 0x0203855EU, 0x1329U,
-    0x02024EA4U, 0U, 0x3144U, 0x02039302U, 0x2AFCU, 0x2DD6U
+    0x02024EA4U, 0U, 0x3144U, 0x02039302U, 0x2AFCU, 0x2DD6U,
+    0x02000000U, 0U, 0x16068U
 };
 static const Gen3Layout LAYOUT_EMERALD_JP = {
     "Emerald (JP)", 0x02024190U, 0x0202418DU, 0x020243E8U, 0x03005AE0U, 0x02020000U, 0x02022C90U, 0x02023D10U,
     0x03005AECU, 1U, 0U, 0x13DEU, 0U, 0U, 0U, 0x1385U,
-    0x03005AF0U, 1U, 0x31DCU, 0U, 0x2B90U, 0x2E6AU
+    0x03005AF0U, 1U, 0x31DCU, 0U, 0x2B90U, 0x2E6AU,
+    0x02024140U, 1U, 0x5CU
 };
 static const Gen3Layout LAYOUT_RS_JP = {
     "Ruby/Sapphire (JP)", 0x03004290U, 0x03004280U, 0x030044F0U, 0x03004748U, 0x02020000U, 0x02023758U, 0x020247C8U,
     0x02025494U, 0U, 0U, 0x1380U, 0U, 0U, 0U, 0x1329U,
-    0x02024C04U, 0U, 0x3144U, 0U, 0x2AFCU, 0x2DD6U
+    0x02024C04U, 0U, 0x3144U, 0U, 0x2AFCU, 0x2DD6U,
+    0x02000000U, 0U, 0x16068U
 };
 static const Gen3Layout LAYOUT_FRLG_JP = {
     "FireRed/LeafGreen (JP)", 0x020241E4U, 0x02023F89U, 0x02023F8CU, 0x03005040U, 0x02020000U, 0x02022AACU, 0x02023B2CU,
     0U, 1U, 0U, 0x1040U, 0U, 0U, 0U, 0x0FE0U,
-    0U, 1U, 0U, 0U, 0U, 0U
+    0U, 1U, 0U, 0U, 0U, 0U,
+    0x02023F48U, 1U, 0x5CU
 };
 
 static uint16_t read_le16(const uint8_t *p) {
@@ -747,9 +760,41 @@ static OverworldQuery query_from_layout(const Gen3Layout *layout) {
         .roamer_offset = layout->roamer_offset,
         .roamer_loc_addr = layout->roamer_loc_addr,
         .outbreak_offset = layout->outbreak_offset,
-        .feebas_seed_offset = layout->feebas_seed_offset
+        .feebas_seed_offset = layout->feebas_seed_offset,
+        .battle_struct_addr = layout->battle_struct_addr,
+        .battle_struct_is_ptr = layout->battle_struct_is_ptr,
+        .mon_to_switch_offset = layout->mon_to_switch_offset
     };
     return q;
+}
+
+static void read_mon_to_switch_ids(ReaderCtx *ctx,
+                                   const OverworldQuery *q,
+                                   bool in_battle_valid,
+                                   bool in_battle,
+                                   uint8_t out_ids[4]) {
+    out_ids[0] = 6U;
+    out_ids[1] = 6U;
+    out_ids[2] = 6U;
+    out_ids[3] = 6U;
+    if (!q || q->battle_struct_addr == 0) return;
+    if (in_battle_valid && !in_battle) return;
+
+    uint32_t base = q->battle_struct_addr;
+    if (q->battle_struct_is_ptr) {
+        uint8_t ptr_buf[4] = {0};
+        if (!read_gba_mem(ctx, q->battle_struct_addr, ptr_buf, 4)) return;
+        base = read_le32(ptr_buf);
+    }
+    if (base < EWRAM_GBA_BASE || base >= EWRAM_GBA_BASE + EWRAM_SIZE) return;
+    if (q->mon_to_switch_offset > EWRAM_SIZE - 4U) return;
+    uint32_t target = base + q->mon_to_switch_offset;
+    if (target < EWRAM_GBA_BASE || target + 4U > EWRAM_GBA_BASE + EWRAM_SIZE) return;
+
+    uint8_t buf[4] = {6U, 6U, 6U, 6U};
+    if (read_gba_mem(ctx, target, buf, 4)) {
+        memcpy(out_ids, buf, 4);
+    }
 }
 
 static bool verify_gen3_mon_checksum(const uint8_t *mon,
@@ -894,6 +939,8 @@ static int run_probe(ReaderCtx *ctx) {
     OverworldQuery q = query_from_layout(layout);
     OverworldState ow;
     read_overworld_state(ctx, &q, &ow);
+    uint8_t switch_ids[4];
+    read_mon_to_switch_ids(ctx, &q, ow.in_battle_valid, ow.in_battle, switch_ids);
 
     printf("INITIAL_SEED=0x%04X (addr=0x%08X)\n", seed0, layout->seed0);
     printf("CURRENT_SEED=0x%08X (addr=0x%08X)\n", seed, layout->seed);
@@ -926,6 +973,9 @@ static int run_probe(ReaderCtx *ctx) {
            (unsigned)bhdr_buf[12],
            (unsigned)bhdr_buf[13]);
     printf("ABSENT_BATTLER_FLAGS=0x%02X\n", (unsigned)absent_flags);
+    printf("MON_TO_SWITCH_IDS=%u,%u,%u,%u\n",
+           (unsigned)switch_ids[0], (unsigned)switch_ids[1],
+           (unsigned)switch_ids[2], (unsigned)switch_ids[3]);
     printf("PARTY_COUNT=%u (addr=0x%08X)\n", (unsigned)party_count, layout->party_count);
 
     int slots_to_show = (party_count <= 6) ? (int)party_count : 6;
@@ -1041,6 +1091,8 @@ static int print_snapshot_json(ReaderCtx *ctx,
 
     OverworldState ow;
     read_overworld_state(ctx, q, &ow);
+    uint8_t switch_ids[4];
+    read_mon_to_switch_ids(ctx, q, ow.in_battle_valid, ow.in_battle, switch_ids);
 
     printf("{\"status\":\"OK\",\"pid\":%d,\"gpspBase\":\"0x%" PRIx64 "\",\"gpspSize\":%" PRIu64 ",",
            (int)ctx->pid, ctx->gpsp_base, ctx->gpsp_size);
@@ -1052,9 +1104,10 @@ static int print_snapshot_json(ReaderCtx *ctx,
            (unsigned)party_count, (unsigned)read_le16(seed0_buf), (unsigned)read_le32(seed_buf));
     printf(",\"battleTypeFlags\":%u,\"battlersCount\":%u,\"absentBattlerFlags\":%u",
            battle_type_flags, (unsigned)battlers_count, (unsigned)absent_flags);
-    printf(",\"battlerPartyIndexes\":\"%u,%u,%u,%u\",\"battlerPositions\":\"%u,%u,%u,%u\"",
+    printf(",\"battlerPartyIndexes\":\"%u,%u,%u,%u\",\"battlerPositions\":\"%u,%u,%u,%u\",\"monToSwitchIntoIds\":\"%u,%u,%u,%u\"",
            (unsigned)bpi[0], (unsigned)bpi[1], (unsigned)bpi[2], (unsigned)bpi[3],
-           (unsigned)bpos[0], (unsigned)bpos[1], (unsigned)bpos[2], (unsigned)bpos[3]);
+           (unsigned)bpos[0], (unsigned)bpos[1], (unsigned)bpos[2], (unsigned)bpos[3],
+           (unsigned)switch_ids[0], (unsigned)switch_ids[1], (unsigned)switch_ids[2], (unsigned)switch_ids[3]);
     printf(",\"mapValid\":%s,\"mapGroup\":%u,\"mapNum\":%u,\"inBattleValid\":%s,\"inBattle\":%s,\"repelSteps\":%u",
            ow.map_valid ? "true" : "false",
            (unsigned)ow.map_group,
@@ -1160,16 +1213,18 @@ static int run_daemon(ReaderCtx *ctx) {
             uint32_t bflags = 0, bcount = 0;
             OverworldQuery q;
             memset(&q, 0, sizeof(q));
-            unsigned sb1_is_ptr = 0, sb2_is_ptr = 0;
-            int n = sscanf(line + 5, "%x %x %x %x %x %x %x %x %u %x %x %x %x %x %x %x %u %x %x %x %x",
+            unsigned sb1_is_ptr = 0, sb2_is_ptr = 0, bs_is_ptr = 0;
+            int n = sscanf(line + 5, "%x %x %x %x %x %x %x %x %u %x %x %x %x %x %x %x %u %x %x %x %x %x %u %x",
                            &party, &pcount, &enemy, &seed, &seed0, &bflags, &bcount,
                            &q.sb1_addr, &sb1_is_ptr, &q.in_battle_addr, &q.repel_var_offset,
                            &q.player_avatar_addr, &q.object_events_addr, &q.special_var_item_addr, &q.flute_flag_offset,
                            &q.sb2_addr, &sb2_is_ptr, &q.roamer_offset, &q.roamer_loc_addr,
-                           &q.outbreak_offset, &q.feebas_seed_offset);
+                           &q.outbreak_offset, &q.feebas_seed_offset,
+                           &q.battle_struct_addr, &bs_is_ptr, &q.mon_to_switch_offset);
             q.sb1_is_ptr = sb1_is_ptr ? 1U : 0U;
             q.sb2_is_ptr = sb2_is_ptr ? 1U : 0U;
-            if (n == 21 || n == 15 || n == 14 || n == 11) {
+            q.battle_struct_is_ptr = bs_is_ptr ? 1U : 0U;
+            if (n == 24 || n == 21 || n == 15 || n == 14 || n == 11) {
                 print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, bflags, bcount, &q);
             } else if (n == 7) {
                 memset(&q, 0, sizeof(q));
