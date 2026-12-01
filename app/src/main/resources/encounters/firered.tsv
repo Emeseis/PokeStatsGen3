@@ -73,13 +73,13 @@ M	1	55	Silph Co 9F
 M	1	56	Silph Co 10F
 M	1	57	Silph Co 11F
 M	1	58	Silph Co Elevator
-M	1	59	Pok mon Mansion 1F
+M	1	59	Pokémon Mansion 1F
 L	109:28-28,20:32-32,109:30-30,20:36-36,58:30-30,19:28-28,88:28-28,110:32-32,58:32-32,19:26-26,58:32-32,19:26-26
-M	1	60	Pok mon Mansion 2F
+M	1	60	Pokémon Mansion 2F
 L	109:28-28,20:32-32,109:30-30,20:36-36,58:30-30,19:28-28,88:28-28,110:32-32,58:32-32,19:26-26,58:32-32,19:26-26
-M	1	61	Pok mon Mansion 3F
+M	1	61	Pokémon Mansion 3F
 L	109:28-28,20:32-32,109:30-30,20:36-36,58:30-30,19:28-28,88:28-28,110:32-32,58:32-32,19:26-26,58:32-32,19:26-26
-M	1	62	Pok mon Mansion B1F
+M	1	62	Pokémon Mansion B1F
 L	109:28-28,20:34-34,109:30-30,132:30-30,58:30-30,20:38-38,88:28-28,110:34-34,58:32-32,19:26-26,58:32-32,19:26-26
 M	1	63	Safari Zone Center
 L	111:25-25,32:22-22,102:24-24,102:25-25,48:22-22,33:31-31,30:31-31,47:30-30,48:22-22,123:23-23,48:22-22,113:23-23
@@ -115,12 +115,12 @@ L	64:58-58,132:58-58,82:55-55,47:55-55,42:52-52,67:52-52,64:67-67,132:67-67,101:
 W	54:40-50,55:50-60,55:55-65,54:50-60,54:50-60
 R	74:40-50,75:50-60,75:55-65,74:50-60,74:50-60
 F	129:5-5,129:5-5,60:5-15,129:5-15,118:5-15,60:15-25,61:20-30,130:15-25,54:15-25,130:25-35
-M	1	75	Pok mon League Loreleis Room
-M	1	76	Pok mon League Brunos Room
-M	1	77	Pok mon League Agathas Room
-M	1	78	Pok mon League Lances Room
-M	1	79	Pok mon League Champions Room
-M	1	80	Pok mon League Hall Of Fame
+M	1	75	Pokémon League Loreleis Room
+M	1	76	Pokémon League Brunos Room
+M	1	77	Pokémon League Agathas Room
+M	1	78	Pokémon League Lances Room
+M	1	79	Pokémon League Champions Room
+M	1	80	Pokémon League Hall Of Fame
 M	1	81	Rock Tunnel 1F
 L	41:15-15,74:16-16,56:16-16,74:17-17,41:16-16,66:16-16,56:17-17,66:17-17,74:15-15,95:13-13,74:15-15,95:15-15
 M	1	82	Rock Tunnel B1F
@@ -140,17 +140,17 @@ M	1	87	Seafoam Islands B4F
 L	86:30-30,86:32-32,54:32-32,86:34-34,55:32-32,42:26-26,87:34-34,55:34-34,87:36-36,42:28-28,87:36-36,42:30-30
 W	86:25-35,116:25-30,87:35-40,54:30-40,55:35-40
 F	129:5-5,129:5-5,116:5-15,129:5-15,98:5-15,116:15-25,116:20-30,130:15-25,54:15-25,130:25-35
-M	1	88	Pok mon Tower 1F
-M	1	89	Pok mon Tower 2F
-M	1	90	Pok mon Tower 3F
+M	1	88	Pokémon Tower 1F
+M	1	89	Pokémon Tower 2F
+M	1	90	Pokémon Tower 3F
 L	92:15-15,92:16-16,92:17-17,92:13-13,92:14-14,92:18-18,92:19-19,104:15-15,92:17-17,104:17-17,92:17-17,93:20-20
-M	1	91	Pok mon Tower 4F
+M	1	91	Pokémon Tower 4F
 L	92:15-15,92:16-16,92:17-17,92:13-13,92:14-14,92:18-18,93:20-20,104:15-15,92:17-17,104:17-17,92:17-17,92:19-19
-M	1	92	Pok mon Tower 5F
+M	1	92	Pokémon Tower 5F
 L	92:15-15,92:16-16,92:17-17,92:13-13,92:14-14,92:18-18,93:20-20,104:15-15,92:17-17,104:17-17,92:17-17,92:19-19
-M	1	93	Pok mon Tower 6F
+M	1	93	Pokémon Tower 6F
 L	92:16-16,92:17-17,92:18-18,92:14-14,92:15-15,92:19-19,93:21-21,104:17-17,92:18-18,104:19-19,92:18-18,93:23-23
-M	1	94	Pok mon Tower 7F
+M	1	94	Pokémon Tower 7F
 L	92:16-16,92:17-17,92:18-18,92:15-15,92:19-19,93:23-23,104:17-17,104:19-19,92:18-18,93:23-23,92:18-18,93:25-25
 M	1	95	Power Plant
 L	100:22-22,81:22-22,100:25-25,81:25-25,25:22-22,25:24-24,82:31-31,82:34-34,25:26-26,125:32-32,25:26-26,125:35-35
@@ -488,36 +488,36 @@ M	5	0	Viridian City House
 M	5	1	Viridian City Gym
 M	5	2	Viridian City School
 M	5	3	Viridian City Mart
-M	5	4	Viridian City Pok mon Center 1F
-M	5	5	Viridian City Pok mon Center 2F
+M	5	4	Viridian City Pokémon Center 1F
+M	5	5	Viridian City Pokémon Center 2F
 M	6	0	Pewter City Museum 1F
 M	6	1	Pewter City Museum 2F
 M	6	2	Pewter City Gym
 M	6	3	Pewter City Mart
 M	6	4	Pewter City House 1
-M	6	5	Pewter City Pok mon Center 1F
-M	6	6	Pewter City Pok mon Center 2F
+M	6	5	Pewter City Pokémon Center 1F
+M	6	6	Pewter City Pokémon Center 2F
 M	6	7	Pewter City House 2
 M	7	0	Cerulean City House 1
 M	7	1	Cerulean City House 2
 M	7	2	Cerulean City House 3
-M	7	3	Cerulean City Pok mon Center 1F
-M	7	4	Cerulean City Pok mon Center 2F
+M	7	3	Cerulean City Pokémon Center 1F
+M	7	4	Cerulean City Pokémon Center 2F
 M	7	5	Cerulean City Gym
 M	7	6	Cerulean City Bike Shop
 M	7	7	Cerulean City Mart
 M	7	8	Cerulean City House 4
 M	7	9	Cerulean City House 5
-M	8	0	Lavender Town Pok mon Center 1F
-M	8	1	Lavender Town Pok mon Center 2F
-M	8	2	Lavender Town Volunteer Pok mon House
+M	8	0	Lavender Town Pokémon Center 1F
+M	8	1	Lavender Town Pokémon Center 2F
+M	8	2	Lavender Town Volunteer Pokémon House
 M	8	3	Lavender Town House 1
 M	8	4	Lavender Town House 2
 M	8	5	Lavender Town Mart
 M	9	0	Vermilion City House 1
-M	9	1	Vermilion City Pok mon Center 1F
-M	9	2	Vermilion City Pok mon Center 2F
-M	9	3	Vermilion City Pok mon Fan Club
+M	9	1	Vermilion City Pokémon Center 1F
+M	9	2	Vermilion City Pokémon Center 2F
+M	9	3	Vermilion City Pokémon Fan Club
 M	9	4	Vermilion City House 2
 M	9	5	Vermilion City Mart
 M	9	6	Vermilion City Gym
@@ -534,8 +534,8 @@ M	10	8	Celadon City Condominiums 2F
 M	10	9	Celadon City Condominiums 3F
 M	10	10	Celadon City Condominiums Roof
 M	10	11	Celadon City Condominiums Roof Room
-M	10	12	Celadon City Pok mon Center 1F
-M	10	13	Celadon City Pok mon Center 2F
+M	10	12	Celadon City Pokémon Center 1F
+M	10	13	Celadon City Pokémon Center 2F
 M	10	14	Celadon City Game Corner
 M	10	15	Celadon City Game Corner Prize Room
 M	10	16	Celadon City Gym
@@ -547,45 +547,45 @@ M	11	1	Fuchsia City Mart
 M	11	2	Fuchsia City Safari Zone Office
 M	11	3	Fuchsia City Gym
 M	11	4	Fuchsia City House 1
-M	11	5	Fuchsia City Pok mon Center 1F
-M	11	6	Fuchsia City Pok mon Center 2F
+M	11	5	Fuchsia City Pokémon Center 1F
+M	11	6	Fuchsia City Pokémon Center 2F
 M	11	7	Fuchsia City Wardens House
 M	11	8	Fuchsia City House 2
 M	11	9	Fuchsia City House 3
 M	12	0	Cinnabar Island Gym
-M	12	1	Cinnabar Island Pok mon Lab Entrance
-M	12	2	Cinnabar Island Pok mon Lab Lounge
-M	12	3	Cinnabar Island Pok mon Lab Research Room
-M	12	4	Cinnabar Island Pok mon Lab Experiment Room
-M	12	5	Cinnabar Island Pok mon Center 1F
-M	12	6	Cinnabar Island Pok mon Center 2F
+M	12	1	Cinnabar Island Pokémon Lab Entrance
+M	12	2	Cinnabar Island Pokémon Lab Lounge
+M	12	3	Cinnabar Island Pokémon Lab Research Room
+M	12	4	Cinnabar Island Pokémon Lab Experiment Room
+M	12	5	Cinnabar Island Pokémon Center 1F
+M	12	6	Cinnabar Island Pokémon Center 2F
 M	12	7	Cinnabar Island Mart
-M	13	0	Indigo Plateau Pok mon Center 1F
-M	13	1	Indigo Plateau Pok mon Center 2F
+M	13	0	Indigo Plateau Pokémon Center 1F
+M	13	1	Indigo Plateau Pokémon Center 2F
 M	14	0	Saffron City Copycats House 1F
 M	14	1	Saffron City Copycats House 2F
 M	14	2	Saffron City Dojo
 M	14	3	Saffron City Gym
 M	14	4	Saffron City House
 M	14	5	Saffron City Mart
-M	14	6	Saffron City Pok mon Center 1F
-M	14	7	Saffron City Pok mon Center 2F
+M	14	6	Saffron City Pokémon Center 1F
+M	14	7	Saffron City Pokémon Center 2F
 M	14	8	Saffron City Mr. Psychics House
-M	14	9	Saffron City Pok mon Trainer Fan Club
+M	14	9	Saffron City Pokémon Trainer Fan Club
 M	15	0	Route 2 Viridian Forest South Entrance
 M	15	1	Route 2 House
 M	15	2	Route 2 East Building
 M	15	3	Route 2 Viridian Forest North Entrance
-M	16	0	Route 4 Pok mon Center 1F
-M	16	1	Route 4 Pok mon Center 2F
-M	17	0	Route 5 Pok mon Day Care
+M	16	0	Route 4 Pokémon Center 1F
+M	16	1	Route 4 Pokémon Center 2F
+M	17	0	Route 5 Pokémon Day Care
 M	17	1	Route 5 South Entrance
 M	18	0	Route 6 North Entrance
 M	18	1	Route 6 Unused House
 M	19	0	Route 7 East Entrance
 M	20	0	Route 8 West Entrance
-M	21	0	Route 10 Pok mon Center 1F
-M	21	1	Route 10 Pok mon Center 2F
+M	21	0	Route 10 Pokémon Center 1F
+M	21	1	Route 10 Pokémon Center 2F
 M	22	0	Route 11 East Entrance 1F
 M	22	1	Route 11 East Entrance 2F
 M	23	0	Route 12 North Entrance 1F
@@ -605,43 +605,43 @@ M	30	0	Route 25 Sea Cottage
 M	31	0	Seven Island House Room 1
 M	31	1	Seven Island House Room 2
 M	31	2	Seven Island Mart
-M	31	3	Seven Island Pok mon Center 1F
-M	31	4	Seven Island Pok mon Center 2F
+M	31	3	Seven Island Pokémon Center 1F
+M	31	4	Seven Island Pokémon Center 2F
 M	31	5	Seven Island Unused House
 M	31	6	Seven Island Harbor
-M	32	0	One Island Pok mon Center 1F
-M	32	1	One Island Pok mon Center 2F
+M	32	0	One Island Pokémon Center 1F
+M	32	1	One Island Pokémon Center 2F
 M	32	2	One Island House 1
 M	32	3	One Island House 2
 M	32	4	One Island Harbor
 M	33	0	Two Island Joyful Game Corner
 M	33	1	Two Island House
-M	33	2	Two Island Pok mon Center 1F
-M	33	3	Two Island Pok mon Center 2F
+M	33	2	Two Island Pokémon Center 1F
+M	33	3	Two Island Pokémon Center 2F
 M	33	4	Two Island Harbor
 M	34	0	Three Island House 1
-M	34	1	Three Island Pok mon Center 1F
-M	34	2	Three Island Pok mon Center 2F
+M	34	1	Three Island Pokémon Center 1F
+M	34	2	Three Island Pokémon Center 2F
 M	34	3	Three Island Mart
 M	34	4	Three Island House 2
 M	34	5	Three Island House 3
 M	34	6	Three Island House 4
 M	34	7	Three Island House 5
-M	35	0	Four Island Pok mon Day Care
-M	35	1	Four Island Pok mon Center 1F
-M	35	2	Four Island Pok mon Center 2F
+M	35	0	Four Island Pokémon Day Care
+M	35	1	Four Island Pokémon Center 1F
+M	35	2	Four Island Pokémon Center 2F
 M	35	3	Four Island House 1
 M	35	4	Four Island Loreleis House
 M	35	5	Four Island Harbor
 M	35	6	Four Island House 2
 M	35	7	Four Island Mart
-M	36	0	Five Island Pok mon Center 1F
-M	36	1	Five Island Pok mon Center 2F
+M	36	0	Five Island Pokémon Center 1F
+M	36	1	Five Island Pokémon Center 2F
 M	36	2	Five Island Harbor
 M	36	3	Five Island House 1
 M	36	4	Five Island House 2
-M	37	0	Six Island Pok mon Center 1F
-M	37	1	Six Island Pok mon Center 2F
+M	37	0	Six Island Pokémon Center 1F
+M	37	1	Six Island Pokémon Center 2F
 M	37	2	Six Island Harbor
 M	37	3	Six Island House
 M	37	4	Six Island Mart

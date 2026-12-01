@@ -157,7 +157,7 @@ def format_map_name(folder_name: str) -> str:
         for sub in chunk.split("_"):
             if not sub:
                 continue
-            parts = re.findall(r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+|[^\w\s]+", sub)
+            parts = re.findall(r"[A-ZÉ]+(?=[A-ZÉ][a-zé]|\d|$)|[A-ZÉ]?[a-zé]+|\d+|[^\w\s]+", sub)
             for p in parts:
                 if p == "Mt":
                     tokens.append("Mt.")

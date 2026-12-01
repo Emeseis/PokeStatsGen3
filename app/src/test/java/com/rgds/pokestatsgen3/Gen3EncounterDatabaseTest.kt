@@ -116,4 +116,25 @@ class Gen3EncounterDatabaseTest {
         // Unknown version returns null cleanly
         assertNull(Gen3EncounterDatabase.getMap(Gen3Version.UNKNOWN, 0, 16))
     }
+
+    @Test
+    fun formatsPokemonAccentsInMapNamesCleanly() {
+        val oldaleCenter = Gen3EncounterDatabase.getMap(Gen3Version.EMERALD, 2, 2)
+        assertNotNull(oldaleCenter)
+        assertEquals("Oldale Town Pokémon Center 1F", oldaleCenter!!.mapName)
+
+        for (version in listOf(
+            Gen3Version.EMERALD,
+            Gen3Version.RUBY,
+            Gen3Version.SAPPHIRE,
+            Gen3Version.FIRERED,
+            Gen3Version.LEAFGREEN
+        )) {
+            val maps = Gen3EncounterDatabase.getVersionMaps(version)!!.values
+            assertFalse(
+                "Broken 'Pok ' found in $version map names",
+                maps.any { it.mapName.contains("Pok ") }
+            )
+        }
+    }
 }
