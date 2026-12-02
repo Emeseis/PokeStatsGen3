@@ -50,6 +50,7 @@ object PokeStatsHudDaemon {
     private var lastMapTable: MapEncounterTable? = null
     private var lastSnapshot: MemorySnapshot? = null
     private var lastGameVersion: Gen3Version = Gen3Version.UNKNOWN
+    private var cachedInitialSeed: Int? = null
     private var lastState: OverlayUiState? = null
     private var lastDrawnState: OverlayUiState? = null
 
@@ -253,6 +254,7 @@ object PokeStatsHudDaemon {
             lastMapTable = mapTable
             lastSnapshot = activeSnapshot
             lastGameVersion = activeGame.version
+            updateCachedInitialSeed(activeGame.version, activeSnapshot)
             val modifiers = EncounterModifiers.fromSession(
                 version = activeGame.version,
                 party = stateSnapshot.party,
@@ -284,7 +286,14 @@ object PokeStatsHudDaemon {
                 mapValid = stateSnapshot.mapValid,
                 mapState = resolvedMap,
                 battleKind = stateSnapshot.battleKind,
-                enemyDexStatus = enemyDexStatus
+                enemyDexStatus = enemyDexStatus,
+                showTechnicalInfo = stateSnapshot.showTechnicalInfo,
+                rngFrame = resolveUiRngFrame(
+                    showTechnicalInfo = stateSnapshot.showTechnicalInfo,
+                    selectedTab = stateSnapshot.selectedTab,
+                    version = activeGame.version,
+                    snapshot = activeSnapshot
+                )
             )
             lastState = uiState
             showAndRenderHud(uiState)
@@ -305,6 +314,7 @@ object PokeStatsHudDaemon {
         detectedGame = null
         gameIdentifiedByRom = false
         synchronized(lock) {
+            cachedInitialSeed = null
             sessionState.resetForNewGame(preservePreferences = true)
             clearDismissedState()
         }
@@ -381,6 +391,7 @@ object PokeStatsHudDaemon {
         lastMapTable = null
         lastSnapshot = null
         lastGameVersion = Gen3Version.UNKNOWN
+        cachedInitialSeed = null
         lastState = null
         activePollTicks = 0
         sessionState.resetForNewGame(preservePreferences = true)
@@ -494,6 +505,7 @@ object PokeStatsHudDaemon {
                     sessionState.cycleRepelMode()
                     preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
                 }
+                HudAction.ToggleTechnicalInfo -> sessionState.toggleTechnicalInfo()
                 HudAction.ToggleAutoMode -> {
                     sessionState.toggleAutoMode()
                     preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
@@ -525,6 +537,7 @@ object PokeStatsHudDaemon {
                     lastMapTable = null
                     lastSnapshot = null
                     lastGameVersion = Gen3Version.UNKNOWN
+                    cachedInitialSeed = null
                     lastState = null
                     brightnessMode = activeBrightnessMode
                     hideHud(restoreBacklight = true)
@@ -561,11 +574,47 @@ object PokeStatsHudDaemon {
                 mapValid = sessionState.currentMapValid,
                 mapState = updatedMapState,
                 battleKind = sessionState.lastBattleKind,
-                enemyDexStatus = enemyDexStatus
+                enemyDexStatus = enemyDexStatus,
+                showTechnicalInfo = sessionState.showTechnicalInfo,
+                rngFrame = resolveUiRngFrame(
+                    showTechnicalInfo = sessionState.showTechnicalInfo,
+                    selectedTab = sessionState.selectedTab,
+                    version = lastGameVersion,
+                    snapshot = snap
+                )
             )
             lastState = updated
             showAndRenderHud(updated)
         }
+    }
+
+    private fun updateCachedInitialSeed(version: Gen3Version, snapshot: MemorySnapshot) {
+        if (version == Gen3Version.EMERALD) return
+        val raw = snapshot.seed0 and 0xFFFF
+        if (raw == 0) return
+        val cached = cachedInitialSeed
+        val needsRefresh = cached == null ||
+            Gen3Rng.computeAdvances(cached.toLong(), snapshot.seed) >= Gen3Rng.MAX_PLAUSIBLE_ADVANCES
+        if (needsRefresh && Gen3Rng.computeAdvances(raw.toLong(), snapshot.seed) < Gen3Rng.MAX_PLAUSIBLE_ADVANCES) {
+            cachedInitialSeed = raw
+        }
+    }
+
+    private fun resolveUiRngFrame(
+        showTechnicalInfo: Boolean,
+        selectedTab: Int,
+        version: Gen3Version,
+        snapshot: MemorySnapshot?
+    ): RngFrameInfo? {
+        if (!showTechnicalInfo || selectedTab == HudSessionState.MAP_TAB || snapshot == null) {
+            return null
+        }
+        return Gen3Rng.resolveFrame(
+            version = version,
+            currentSeed = snapshot.seed,
+            rawSeed0 = snapshot.seed0,
+            cachedSeed0 = cachedInitialSeed
+        )
     }
 
     private fun consumeReopenSignal(): Boolean {

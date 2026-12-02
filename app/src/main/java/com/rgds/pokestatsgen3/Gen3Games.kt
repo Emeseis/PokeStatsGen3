@@ -80,7 +80,7 @@ object Gen3Games {
         partyAddr = 0x02024284,
         partyCountAddr = 0x02024029,
         enemyAddr = 0x0202402C,
-        seedAddr = 0x03004F50,
+        seedAddr = 0x03005000,
         seed0Addr = 0x02020000,
         battleTypeFlagsAddr = 0x02022B4C,
         battlersCountAddr = 0x02023BCC,
@@ -260,8 +260,8 @@ object Gen3Games {
         "AXVD" to RS_EU_LAYOUT.copy(code = "AXVD", name = "Rubin (Germany)", shortName = "Rubin DE", version = Gen3Version.RUBY),
         "AXPD" to RS_EU_LAYOUT.copy(code = "AXPD", name = "Saphir (Germany)", shortName = "Saphir DE", version = Gen3Version.SAPPHIRE),
         "BPED" to EMERALD_US_LAYOUT.copy(code = "BPED", name = "Smaragd (Germany)", shortName = "Smaragd DE", version = Gen3Version.EMERALD),
-        "BPRD" to FRLG_US_LAYOUT.copy(code = "BPRD", name = "Feuerrote (Germany)", shortName = "FireRed DE", version = Gen3Version.FIRERED),
-        "BPGD" to FRLG_US_LAYOUT.copy(code = "BPGD", name = "Blattgruene (Germany)", shortName = "LeafGreen DE", version = Gen3Version.LEAFGREEN),
+        "BPRD" to FRLG_US_LAYOUT.copy(code = "BPRD", name = "Feuerrote (Germany)", shortName = "FireRed DE", seedAddr = 0x03004F50, version = Gen3Version.FIRERED),
+        "BPGD" to FRLG_US_LAYOUT.copy(code = "BPGD", name = "Blattgruene (Germany)", shortName = "LeafGreen DE", seedAddr = 0x03004F50, version = Gen3Version.LEAFGREEN),
 
         // French
         "AXVF" to RS_EU_LAYOUT.copy(code = "AXVF", name = "Rubis (France)", shortName = "Rubis FR", version = Gen3Version.RUBY),

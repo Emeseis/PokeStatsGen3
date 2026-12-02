@@ -24,6 +24,18 @@ object HudFormatting {
             "%.1f%%".format(Locale.US, rounded)
         }
     }
+
+    fun formatRngFrameLabel(rngFrame: RngFrameInfo?): String {
+        if (rngFrame == null) return ""
+        return when {
+            rngFrame.advances != null && rngFrame.initialSeed != null && rngFrame.initialSeed != 0 ->
+                "S0: %04X  Frame: %,d".format(Locale.US, rngFrame.initialSeed, rngFrame.advances)
+            rngFrame.advances != null ->
+                "Frame: %,d".format(Locale.US, rngFrame.advances)
+            else ->
+                "Seed: %08X".format(Locale.US, rngFrame.seed)
+        }
+    }
 }
 
 data class OverlayUiState(
@@ -42,13 +54,16 @@ data class OverlayUiState(
     val mapValid: Boolean = false,
     val mapState: ResolvedMapMethod? = null,
     val battleKind: BattleKind = BattleKind.NONE,
-    val enemyDexStatus: DexStatus = DexStatus.UNKNOWN
+    val enemyDexStatus: DexStatus = DexStatus.UNKNOWN,
+    val showTechnicalInfo: Boolean = false,
+    val rngFrame: RngFrameInfo? = null
 )
 
 sealed class HudAction {
     data class SelectTab(val index: Int) : HudAction()
     data class SelectEncounterMethod(val method: EncounterMethod) : HudAction()
     data object CycleRepelMode : HudAction()
+    data object ToggleTechnicalInfo : HudAction()
     data object ToggleAutoMode : HudAction()
     data object CycleBrightness : HudAction()
     data object Sleep : HudAction()
@@ -161,6 +176,15 @@ object HudLayout {
                 repelPillRect.containsWithSlop(x, y, TOUCH_SLOP)
             ) {
                 return HudAction.CycleRepelMode
+            }
+        } else if (state.selectedTab != HudSessionState.MAP_TAB) {
+            val activeMon = if (state.selectedTab == HudSessionState.WILD_TAB) {
+                state.enemy
+            } else {
+                state.party.getOrNull(state.selectedTab - 1)
+            }
+            if (activeMon != null && headerRect.containsWithSlop(x, y, 0f)) {
+                return HudAction.ToggleTechnicalInfo
             }
         }
 

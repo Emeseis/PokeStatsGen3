@@ -125,11 +125,11 @@ class HudLayoutTest {
         )
         assertEquals(HudAction.SelectEncounterMethod(EncounterMethod.SURF), HudLayout.hitTest(surfX, surfY, mapTabState))
 
-        // On P1 tab, clicking the same coordinates must not trigger method selection
+        // On P1 tab, clicking the same coordinates inside headerRect toggles technical info, never method/repel
         val partyTabState = mapTabState.copy(selectedTab = 1)
-        assertNull(HudLayout.hitTest(surfX, surfY, partyTabState))
+        assertEquals(HudAction.ToggleTechnicalInfo, HudLayout.hitTest(surfX, surfY, partyTabState))
 
-        // Repel pill hit-test on MAP tab -> CycleRepelMode, null on fishing (repelApplicable=false) and on P1 tab
+        // Repel pill hit-test on MAP tab -> CycleRepelMode, null on fishing (repelApplicable=false); ToggleTechnicalInfo on P1 tab
         val repelX = (HudLayout.repelPillRect.left + HudLayout.repelPillRect.right) / 2f
         val repelY = (HudLayout.repelPillRect.top + HudLayout.repelPillRect.bottom) / 2f
         assertEquals(HudAction.CycleRepelMode, HudLayout.hitTest(repelX, repelY, mapTabState))
@@ -137,7 +137,33 @@ class HudLayoutTest {
             mapState = mapState.copy(selectedMethod = EncounterMethod.SUPER_ROD, repelApplicable = false)
         )
         assertNull(HudLayout.hitTest(repelX, repelY, fishingState))
-        assertNull(HudLayout.hitTest(repelX, repelY, partyTabState))
+        assertEquals(HudAction.ToggleTechnicalInfo, HudLayout.hitTest(repelX, repelY, partyTabState))
+    }
+
+    @Test
+    fun hitTestsHeaderCardToToggleTechnicalInfoOnlyWhenActivePokemonPresent() {
+        val headerX = (HudLayout.headerRect.left + HudLayout.headerRect.right) / 2f
+        val headerY = (HudLayout.headerRect.top + HudLayout.headerRect.bottom) / 2f
+
+        // Active party mon -> ToggleTechnicalInfo
+        val p1State = makeState(selectedTab = 1, hasEnemy = false, partySlots = 1)
+        assertEquals(HudAction.ToggleTechnicalInfo, HudLayout.hitTest(headerX, headerY, p1State))
+
+        // Active enemy on WILD tab -> ToggleTechnicalInfo
+        val wildState = makeState(selectedTab = HudSessionState.WILD_TAB, hasEnemy = true, partySlots = 1)
+        assertEquals(HudAction.ToggleTechnicalInfo, HudLayout.hitTest(headerX, headerY, wildState))
+
+        // No enemy on WILD tab -> null
+        val emptyWildState = makeState(selectedTab = HudSessionState.WILD_TAB, hasEnemy = false, partySlots = 1)
+        assertNull(HudLayout.hitTest(headerX, headerY, emptyWildState))
+
+        // Empty party slot -> null
+        val emptySlotState = makeState(selectedTab = 4, hasEnemy = false, partySlots = 1)
+        assertNull(HudLayout.hitTest(headerX, headerY, emptySlotState))
+
+        // MAP tab outside method/repel pills -> null
+        val mapState = makeState(selectedTab = HudSessionState.MAP_TAB, mapValid = true, mapState = null)
+        assertNull(HudLayout.hitTest(headerX, headerY, mapState))
     }
 
     @Test

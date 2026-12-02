@@ -467,4 +467,24 @@ class HudSessionStateTest {
         assertFalse(state.autoModeEnabled)
         assertEquals(RepelMode.PREVIEW, state.repelMode)
     }
+
+    @Test
+    fun togglesTechnicalInfoAndResetsOnNewGame() {
+        val state = HudSessionState()
+        val p1 = fakeMon(0x11111111L)
+
+        assertFalse(state.showTechnicalInfo)
+        assertFalse(state.update(partyOf(p1), null).showTechnicalInfo)
+
+        state.toggleTechnicalInfo()
+        assertTrue(state.showTechnicalInfo)
+        assertTrue(state.update(partyOf(p1), null).showTechnicalInfo)
+
+        state.toggleTechnicalInfo()
+        assertFalse(state.showTechnicalInfo)
+
+        state.toggleTechnicalInfo()
+        state.resetForNewGame(preservePreferences = true)
+        assertFalse(state.showTechnicalInfo)
+    }
 }

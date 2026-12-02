@@ -16,9 +16,10 @@ Second-screen addon for **GammaOS Core 1.4.4** on the **Anbernic RGDS**, designe
   - **Top bar:** **`MAP`** tab, battle target tab (`NONE` before first battle, `WILD` for wild encounters, `FOE` for Trainer/Leader battles, or `W 1/2` / `F 1/2` during Double Battles — tap again to toggle between opponents), party slots **`P1`–`P6`**, dynamically centered color-coded game title indicator, and **`×`** close button.
   - **Bottom bar:** **`Auto: ON/OFF`** (auto-switches to `WILD`/`FOE` in battle and `MAP` in the overworld), **`Brightness: Dim/Sync`** (defaults to `Dim`), and **`Turn Off Screen`** (turns off the bottom-screen backlight until tapped again to wake).
 - **Real-time Pokémon & Egg Inspector (`WILD`/`FOE` and `P1`–`P6`):**
-  - Species/Egg header with Types, Level, Nature (`+10%` / `-10%`), `★ SHINY` badge, EV Yield, PID, Hidden Power (type and base power), TID/SID, Stats, IVs (highlighting `31`, `28+`, and `0`), EVs, and Totals.
+  - Species/Egg header with Types, Level, Nature (`+10%` / `-10%`), `★ SHINY` badge, **Ability**, **Held Item** (highlighting wild held items in gold `★ Item: ...` across all 386 species and 309 items), and **EV Yield**, plus Stats, IVs (highlighting `31`, `28+`, and `0`), EVs, and Totals.
+  - **Tap-to-toggle Technical Info:** tapping the Pokémon header card toggles the second header row between gameplay info (`Ability · Item · EV Yield`) and technical/RNG info (`PID`, `TID`, `SID`, and live Gen 3 **RNG Frame** / initial seed).
   - **Wild Pokédex status icon** (`Caught` / `Seen` / `Unseen`) shown beside wild encounter species names.
-  - **Gen 3 Type Defenses, Abilities & Held Items:** pre-Fairy 4×/2×/resistances/immunities grid factoring in defensive abilities (*Levitate*, *Wonder Guard*, *Thick Fat*, *Flash Fire*, *Water Absorb*, *Volt Absorb*), plus a card footer showing the active Pokémon's **Ability** and **Held Item** (highlighting wild held items in gold `★ Item: ...` across all 386 species and 309 items).
+  - **Gen 3 Type Defenses, Hidden Power & Friendship:** pre-Fairy 4×/2×/resistances/immunities grid factoring in defensive abilities (*Levitate*, *Wonder Guard*, *Thick Fat*, *Flash Fire*, *Water Absorb*, *Volt Absorb*), plus a card footer showing color-coded **Hidden Power** (type and base power) and party **Friendship** (`P1`–`P6`, highlighted in green at `220+`).
   - **Egg Hatch Progress:** when viewing a party Egg, displays remaining egg cycles and estimated steps (`256 steps/cycle`), automatically accounting for **Emerald's 2× hatch boost** when a *Flame Body* or *Magma Armor* Pokémon is in the party.
 - **`MAP` Tab & Overworld Encounter Intelligence:**
   - **Area & Method tables:** displays real-time wild encounter pools, level ranges, EV yields, and effective rates for **Walk**, **Surf**, **Old Rod**, **Good Rod**, **Super Rod**, and **Rock Smash**, auto-switching to Surfing or the equipped Rod while in use.
@@ -56,7 +57,7 @@ The script automatically:
 
 - `native/` — Native C helper (`pokestats_reader.c`) for passive `gpSP` RAM polling (`--probe`, `--daemon` `SNAP`) and touch input (`--touch` on `gt9xx-0`), plus `build.ps1`.
 - `app/src/main/java/com/rgds/pokestatsgen3/`
-  - **Core Gen 3 logic & tables:** `Gen3Games.kt`, `Gen3Decoder.kt`, `Gen3TypeChart.kt`, `SpeciesTable.kt`, `Gen3Metadata.kt`, `Gen3BattleResolver.kt`
+  - **Core Gen 3 logic & tables:** `Gen3Games.kt`, `Gen3Decoder.kt`, `Gen3Rng.kt`, `Gen3TypeChart.kt`, `SpeciesTable.kt`, `Gen3Metadata.kt`, `Gen3BattleResolver.kt`
   - **Overworld & encounter engine:** `Gen3EncounterData.kt`, `Gen3EncounterResolver.kt`, `Gen3OverworldAbilities.kt`, `Gen3FeebasLocator.kt`
   - **HUD state, layout & rendering:** `HudSessionState.kt`, `HudLayout.kt`, `HudCanvasRenderer.kt`, `HudPreferences.kt`
   - **System & daemon integration:** `MemoryReader.kt`, `TouchGrabber.kt`, `BacklightController.kt`, `PokeStatsHudDaemon.kt`, `BootReceiver.kt`, `MainActivity.kt`

@@ -13,7 +13,8 @@ data class SessionSnapshot(
     val mapNum: Int = -1,
     val selectedEncounterMethod: EncounterMethod? = null,
     val repelMode: RepelMode = RepelMode.AUTO,
-    val battleKind: BattleKind = BattleKind.NONE
+    val battleKind: BattleKind = BattleKind.NONE,
+    val showTechnicalInfo: Boolean = false
 )
 
 /**
@@ -42,6 +43,8 @@ class HudSessionState(
     var repelMode: RepelMode = RepelMode.AUTO
         private set
     var lastBattleKind: BattleKind = BattleKind.NONE
+        private set
+    var showTechnicalInfo: Boolean = false
         private set
 
     val currentEnemies: List<DecodedPokemon>
@@ -86,6 +89,7 @@ class HudSessionState(
         currentMapNum = -1
         selectedEncounterMethod = null
         lastBattleKind = BattleKind.NONE
+        showTechnicalInfo = false
         lastParty = List(Gen3Decoder.PARTY_SIZE) { null }
         partyMissingTicks.fill(0)
         lastEnemies = emptyList()
@@ -127,6 +131,10 @@ class HudSessionState(
 
     fun toggleAutoMode() {
         autoModeEnabled = !autoModeEnabled
+    }
+
+    fun toggleTechnicalInfo() {
+        showTechnicalInfo = !showTechnicalInfo
     }
 
     fun update(
@@ -260,7 +268,8 @@ class HudSessionState(
             mapNum = currentMapNum,
             selectedEncounterMethod = selectedEncounterMethod,
             repelMode = repelMode,
-            battleKind = lastBattleKind
+            battleKind = lastBattleKind,
+            showTechnicalInfo = showTechnicalInfo
         )
     }
 

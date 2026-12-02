@@ -328,29 +328,96 @@ object HudCanvasRenderer {
             drawText(canvas, title, titleStartX, 83f, COLOR_TEXT_PRIMARY, titleSize, sansBoldTypeface, Paint.Align.LEFT)
             drawHeaderTypes(canvas, types, activeMon.isEgg, titleStartX + titleWidth + 10f, 82f)
 
-            val meta = "PID: %s  HPwr: %s (%d)  TID: %05d  SID: %05d".format(
-                Locale.US,
-                activeMon.pidHex,
-                activeMon.hiddenPower.type,
-                activeMon.hiddenPower.power,
-                activeMon.tid,
-                activeMon.sid
-            )
-            val evYield = "EV Yield: ${SpeciesTable.getEvYield(activeMon.speciesId)}"
-            var metaSize = 11f
-            textPaint.typeface = monoTypeface
-            textPaint.textSize = metaSize
-            while (metaSize > 9f && textPaint.measureText(meta) + textPaint.measureText(evYield) + 10f > 592f) {
-                metaSize -= 0.5f
-                textPaint.textSize = metaSize
-            }
-            drawText(canvas, meta, 24f, 111f, COLOR_TEXT_MUTED, metaSize, monoTypeface, Paint.Align.LEFT)
-            drawText(canvas, evYield, 616f, 111f, COLOR_TEXT_MUTED, metaSize, monoTypeface, Paint.Align.RIGHT)
+            drawPokemonHeaderSecondLine(canvas, activeMon, state)
         }
 
         // 3. Stats Table Card (Left) + Type Defenses Card (Right)
         drawStatsCard(canvas, activeMon)
         drawTypeDefensesCard(canvas, activeMon, state)
+    }
+
+    private fun drawPokemonHeaderSecondLine(canvas: Canvas, activeMon: DecodedPokemon, state: OverlayUiState) {
+        val baseline = 111f
+        val leftX = 24f
+        val rightX = 616f
+        val maxTotalWidth = rightX - leftX
+
+        if (state.showTechnicalInfo) {
+            val leftText = "PID: %s  TID: %05d  SID: %05d".format(
+                Locale.US,
+                activeMon.pidHex,
+                activeMon.tid,
+                activeMon.sid
+            )
+            val rightText = formatRngFrameLabel(state.rngFrame)
+            val leftRuns = listOf(TextRun(leftText, COLOR_TEXT_SECONDARY, bold = false, mono = true))
+            val rightRuns = if (rightText.isNotEmpty()) {
+                listOf(TextRun(rightText, COLOR_CYAN, bold = true, mono = true))
+            } else {
+                emptyList()
+            }
+            var size = 11f
+            while (size > 9f) {
+                val leftW = measureRuns(leftRuns, size)
+                val rightW = if (rightRuns.isNotEmpty()) measureRuns(rightRuns, size) + 12f else 0f
+                if (leftW + rightW <= maxTotalWidth) break
+                size -= 0.5f
+            }
+            drawRuns(canvas, leftRuns, leftX, baseline, size)
+            if (rightRuns.isNotEmpty()) {
+                drawRuns(canvas, rightRuns, rightX - measureRuns(rightRuns, size), baseline, size)
+            }
+            return
+        }
+
+        if (activeMon.isEgg) {
+            val itemName = Gen3ItemTable.getName(activeMon.heldItem)
+            val leftRuns = mutableListOf(TextRun("Pok\u00E9mon Egg", COLOR_TEXT_SECONDARY, bold = true))
+            if (itemName != null) {
+                leftRuns.add(TextRun("  \u00B7  ", COLOR_TEXT_MUTED, bold = true))
+                leftRuns.add(TextRun("Item: ", COLOR_TEXT_SECONDARY, bold = true))
+                leftRuns.add(TextRun(itemName, COLOR_AMBER, bold = true))
+            }
+            drawRuns(canvas, leftRuns, leftX, baseline, 12f)
+            return
+        }
+
+        val profile = Gen3TypeChart.getDefenseProfile(activeMon.speciesId, activeMon.abilitySlot)
+        val abilityName = profile?.appliedAbility?.displayName
+            ?: Gen3AbilityTable.getAbilityName(activeMon.speciesId, activeMon.abilitySlot)
+        val abilityColor = when {
+            profile?.appliedAbility != null -> COLOR_CYAN
+            abilityName != null -> COLOR_TEXT_PRIMARY
+            else -> COLOR_TEXT_MUTED
+        }
+        val itemName = Gen3ItemTable.getName(activeMon.heldItem)
+        val isWildMon = state.selectedTab == HudSessionState.WILD_TAB && state.battleKind == BattleKind.WILD
+        val evYield = SpeciesTable.getEvYield(activeMon.speciesId)
+
+        val leftRuns = mutableListOf(
+            TextRun("Ability: ", COLOR_TEXT_SECONDARY, bold = true),
+            TextRun(abilityName ?: "\u2014", abilityColor, bold = true)
+        )
+        if (itemName != null) {
+            leftRuns.add(TextRun("  \u00B7  ", COLOR_TEXT_MUTED, bold = true))
+            if (isWildMon) {
+                leftRuns.add(TextRun("\u2605 Item: $itemName", COLOR_GOLD, bold = true))
+            } else {
+                leftRuns.add(TextRun("Item: ", COLOR_TEXT_SECONDARY, bold = true))
+                leftRuns.add(TextRun(itemName, COLOR_AMBER, bold = true))
+            }
+        }
+        val rightRuns = listOf(
+            TextRun("EV Yield: ", COLOR_TEXT_SECONDARY, bold = true),
+            TextRun(evYield, COLOR_TEXT_PRIMARY, bold = true)
+        )
+
+        var size = 12f
+        while (size > 9.5f && measureRuns(leftRuns, size) + measureRuns(rightRuns, size) + 14f > maxTotalWidth) {
+            size -= 0.5f
+        }
+        drawRuns(canvas, leftRuns, leftX, baseline, size)
+        drawRuns(canvas, rightRuns, rightX - measureRuns(rightRuns, size), baseline, size)
     }
 
     private fun drawMapHeaderCard(canvas: Canvas, state: OverlayUiState) {
@@ -893,6 +960,49 @@ object HudCanvasRenderer {
 
     private data class Quad(val bg: Int, val border: Int, val fg: Int, val label: String)
 
+    private data class TextRun(
+        val text: String,
+        val color: Int,
+        val bold: Boolean = false,
+        val mono: Boolean = false,
+        val gapAfter: Float = 0f
+    )
+
+    private fun resolveTypeface(bold: Boolean, mono: Boolean): Typeface? {
+        return when {
+            mono && bold -> monoBoldTypeface
+            mono -> monoTypeface
+            bold -> sansBoldTypeface
+            else -> sansTypeface
+        }
+    }
+
+    private fun measureRuns(runs: List<TextRun>, sizeSp: Float): Float {
+        var total = 0f
+        textPaint.textSize = sizeSp
+        for (run in runs) {
+            textPaint.typeface = resolveTypeface(run.bold, run.mono)
+            total += textPaint.measureText(run.text) + run.gapAfter
+        }
+        return total
+    }
+
+    private fun drawRuns(canvas: Canvas, runs: List<TextRun>, startX: Float, baselineY: Float, sizeSp: Float) {
+        var x = startX
+        for (run in runs) {
+            val tf = resolveTypeface(run.bold, run.mono)
+            drawText(canvas, run.text, x, baselineY, run.color, sizeSp, tf, Paint.Align.LEFT)
+            x += textPaint.measureText(run.text) + run.gapAfter
+        }
+    }
+
+    private fun resolvePokemonType(typeName: String): PokemonType? {
+        return PokemonType.values().firstOrNull { it.name.equals(typeName, ignoreCase = true) }
+    }
+
+    internal fun formatRngFrameLabel(rngFrame: RngFrameInfo?): String =
+        HudFormatting.formatRngFrameLabel(rngFrame)
+
     private fun formatLevelRange(minLv: Int, maxLv: Int): String {
         return if (minLv == maxLv) "Lv $minLv" else "$minLv-$maxLv"
     }
@@ -1122,36 +1232,61 @@ object HudCanvasRenderer {
         canvas.drawRect(334f, 373f, 620f, 374.5f, fillPaint)
 
         val totalBaseY = 398f
-        val abilityName = profile.appliedAbility?.displayName
-            ?: Gen3AbilityTable.getAbilityName(activeMon.speciesId, activeMon.abilitySlot)
-        val itemName = Gen3ItemTable.getName(activeMon.heldItem)
-        val leftText = if (abilityName != null) "Ability: $abilityName" else "1\u00D7 neutral types hidden"
-        val leftColor = when {
-            profile.appliedAbility != null -> COLOR_CYAN
-            abilityName != null -> COLOR_TEXT_SECONDARY
-            else -> COLOR_TEXT_MUTED
+        val hpType = resolvePokemonType(activeMon.hiddenPower.type)
+        val hpFullLabel = hpType?.displayName?.uppercase(Locale.US) ?: activeMon.hiddenPower.type.uppercase(Locale.US)
+        val hpColor = if (hpType != null) TYPE_COLORS[hpType.ordinal] else COLOR_TEXT_PRIMARY
+        val fullLeftRuns = listOf(
+            TextRun("Hidden Power:", COLOR_TEXT_SECONDARY, bold = true, gapAfter = 4.5f),
+            TextRun(hpFullLabel, hpColor, bold = true, gapAfter = 3.5f),
+            TextRun("(${activeMon.hiddenPower.power})", COLOR_TEXT_PRIMARY, bold = true, mono = true)
+        )
+        val shortLeftRuns = if (hpType != null) {
+            listOf(
+                TextRun("Hidden Power:", COLOR_TEXT_SECONDARY, bold = true, gapAfter = 4.5f),
+                TextRun(hpType.shortCode, hpColor, bold = true, mono = true, gapAfter = 3.5f),
+                TextRun("(${activeMon.hiddenPower.power})", COLOR_TEXT_PRIMARY, bold = true, mono = true)
+            )
+        } else {
+            fullLeftRuns
         }
-        val leftTf = if (abilityName != null) sansBoldTypeface else sansTypeface
+        val rightRuns = if (state.selectedTab in 1..Gen3Decoder.PARTY_SIZE) {
+            val friendVal = activeMon.friendship.coerceIn(0, 255)
+            val friendColor = if (friendVal >= 220) COLOR_GREEN else COLOR_TEXT_PRIMARY
+            listOf(
+                TextRun("Friendship:", COLOR_TEXT_SECONDARY, bold = true, gapAfter = 4f),
+                TextRun(friendVal.toString(), friendColor, bold = true, mono = true)
+            )
+        } else {
+            emptyList()
+        }
 
-        val isWildMon = state.selectedTab == HudSessionState.WILD_TAB && state.battleKind == BattleKind.WILD
-        val rightText = itemName?.let { if (isWildMon) "\u2605 Item: $it" else "Item: $it" }
-        val rightColor = if (isWildMon) COLOR_GOLD else COLOR_AMBER
-
-        var footerSize = 11.5f
         val maxFooterWidth = 280f
-        if (rightText != null) {
+        var chosenLeftRuns = fullLeftRuns
+        var footerSize = 11.5f
+        var fullFits = false
+        while (footerSize >= 10.5f) {
+            val lw = measureRuns(fullLeftRuns, footerSize)
+            val rw = if (rightRuns.isNotEmpty()) measureRuns(rightRuns, footerSize) + 8f else 0f
+            if (lw + rw <= maxFooterWidth) {
+                fullFits = true
+                break
+            }
+            footerSize -= 0.5f
+        }
+        if (!fullFits) {
+            chosenLeftRuns = shortLeftRuns
+            footerSize = 11.5f
             while (footerSize > 9f) {
-                textPaint.textSize = footerSize
-                textPaint.typeface = leftTf
-                val lw = textPaint.measureText(leftText)
-                textPaint.typeface = sansBoldTypeface
-                val rw = textPaint.measureText(rightText)
-                if (lw + rw + 10f <= maxFooterWidth) break
+                val lw = measureRuns(chosenLeftRuns, footerSize)
+                val rw = if (rightRuns.isNotEmpty()) measureRuns(rightRuns, footerSize) + 8f else 0f
+                if (lw + rw <= maxFooterWidth) break
                 footerSize -= 0.5f
             }
-            drawText(canvas, rightText, 616f, totalBaseY, rightColor, footerSize, sansBoldTypeface, Paint.Align.RIGHT)
         }
-        drawText(canvas, leftText, 336f, totalBaseY, leftColor, footerSize, leftTf, Paint.Align.LEFT)
+        drawRuns(canvas, chosenLeftRuns, 336f, totalBaseY, footerSize)
+        if (rightRuns.isNotEmpty()) {
+            drawRuns(canvas, rightRuns, 616f - measureRuns(rightRuns, footerSize), totalBaseY, footerSize)
+        }
     }
 
     private fun drawGridBand(
