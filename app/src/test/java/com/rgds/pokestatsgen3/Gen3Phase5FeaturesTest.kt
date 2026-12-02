@@ -239,6 +239,10 @@ class Gen3Phase5FeaturesTest {
         val repelResolved = Gen3EncounterResolver.resolve(table102, EncounterMethod.WALK, repelMods)!!
         val seedotAfterRepel = repelResolved.entries.firstOrNull { it.speciesName == "Seedot" }
         assertNull("Lv 3 Seedot should be filtered by Lv 4 Repel", seedotAfterRepel)
+        val blockedSeedot = repelResolved.blockedEntries.firstOrNull { it.speciesName == "Seedot" }
+        assertNotNull("Lv 3 Seedot should appear in blockedEntries", blockedSeedot)
+        assertTrue(blockedSeedot!!.blockedByRepel)
+        assertEquals(3, blockedSeedot.maxLevel)
     }
 
     @Test
@@ -346,6 +350,8 @@ class Gen3Phase5FeaturesTest {
         assertTrue(resLv40.modifierSummary?.contains("Roamer Lv40") == true)
         assertEquals(3, resLv40.dexTotalCount)
         assertEquals(2, resLv40.caughtCount)
+        assertEquals(3, resLv40.blockedEntries.size)
+        assertEquals(3, resLv40.maxUnlockLevel)
 
         // Lv 41 lead blocks Latios Lv 40 too -> allBlockedByRepel = true, dexTotalCount/caughtCount still 2/3
         val modsLv41 = EncounterModifiers.fromSession(
@@ -362,5 +368,8 @@ class Gen3Phase5FeaturesTest {
         assertEquals(0.0, resLv41.effectivePassRatePercent, 1e-6)
         assertEquals(3, resLv41.dexTotalCount)
         assertEquals(2, resLv41.caughtCount)
+        assertEquals(4, resLv41.blockedEntries.size)
+        assertEquals("Latios", resLv41.blockedEntries.first().speciesName)
+        assertEquals(40, resLv41.maxUnlockLevel)
     }
 }

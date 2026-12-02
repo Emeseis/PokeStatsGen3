@@ -185,4 +185,32 @@ class HudLayoutTest {
             HudLayout.hitTest(HudLayout.closeRect.left - 4.1f, HudLayout.closeRect.top, state)
         )
     }
+
+    @Test
+    fun placesMapFirstWithEqualTabSpacingAndCentersGameBadgeInRemainingSpace() {
+        val mapRect = HudLayout.tabRects[HudSessionState.MAP_TAB]
+        val wildRect = HudLayout.tabRects[HudSessionState.WILD_TAB]
+        val p1Rect = HudLayout.tabRects[1]
+
+        assertEquals(10f, mapRect.left, 1e-4f)
+        assertEquals(HudLayout.TAB_GAP, wildRect.left - mapRect.right, 1e-4f)
+        assertEquals(HudLayout.TAB_GAP, p1Rect.left - wildRect.right, 1e-4f)
+
+        val order = HudLayout.visualTabOrder
+        for (idx in 0 until order.lastIndex) {
+            val current = HudLayout.tabRects[order[idx]]
+            val next = HudLayout.tabRects[order[idx + 1]]
+            assertEquals(HudLayout.TAB_GAP, next.left - current.right, 1e-4f)
+        }
+
+        val tabsRightEdge = HudLayout.tabRects.maxOf { it.right }
+        assertEquals(tabsRightEdge, HudLayout.gameBadgeRect.left, 1e-4f)
+        assertEquals(HudLayout.closeRect.left, HudLayout.gameBadgeRect.right, 1e-4f)
+
+        // Gap hit-test between MAP and WILD picks whichever tab edge is closer
+        val state = makeState(selectedTab = 1, hasEnemy = true, mapValid = true)
+        val tabY = (mapRect.top + mapRect.bottom) / 2f
+        assertEquals(HudAction.SelectTab(HudSessionState.MAP_TAB), HudLayout.hitTest(mapRect.right + 2f, tabY, state))
+        assertEquals(HudAction.SelectTab(HudSessionState.WILD_TAB), HudLayout.hitTest(wildRect.left - 2f, tabY, state))
+    }
 }

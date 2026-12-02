@@ -13,7 +13,7 @@ Second-screen addon for **GammaOS Core 1.4.4** on the **Anbernic RGDS**, designe
 - **100% passive and safe for RetroAchievements Hardcore:** `pokestats_reader` reads `gpSP` RAM externally via `/proc/<pid>/mem` (`O_RDONLY` + `pread`), with no `ptrace` and without modifying the emulator.
 - **Native SurfaceFlinger HUD (`640×480`):** renders directly onto the bottom screen without stealing hardware button focus from the top screen, using isolated bottom-screen touch capture (`gt9xx-0`).
 - **Smart Navigation & Controls:**
-  - **Top bar:** battle target tab (`NONE` before first battle, `WILD` for wild encounters, `FOE` for Trainer/Leader battles, or `W 1/2` / `F 1/2` during Double Battles — tap again to toggle between opponents), party slots **`P1`–`P6`**, **`MAP`** tab, color-coded game title indicator, and **`×`** close button.
+  - **Top bar:** **`MAP`** tab, battle target tab (`NONE` before first battle, `WILD` for wild encounters, `FOE` for Trainer/Leader battles, or `W 1/2` / `F 1/2` during Double Battles — tap again to toggle between opponents), party slots **`P1`–`P6`**, dynamically centered color-coded game title indicator, and **`×`** close button.
   - **Bottom bar:** **`Auto: ON/OFF`** (auto-switches to `WILD`/`FOE` in battle and `MAP` in the overworld), **`Brightness: Dim/Sync`** (defaults to `Dim`), and **`Turn Off Screen`** (turns off the bottom-screen backlight until tapped again to wake).
 - **Real-time Pokémon & Egg Inspector (`WILD`/`FOE` and `P1`–`P6`):**
   - Species/Egg header with Types, Level, Nature (`+10%` / `-10%`), `★ SHINY` badge, EV Yield, PID, Hidden Power (type and base power), TID/SID, Stats, IVs (highlighting `31`, `28+`, and `0`), EVs, and Totals.

@@ -71,20 +71,30 @@ object HudLayout {
     const val WIDTH = 640
     const val HEIGHT = 480
     const val TOUCH_SLOP = 4f
+    const val TAB_GAP = 6f
 
-    val tabRects: List<HudRect> = buildList(8) {
+    val visualTabOrder: IntArray = intArrayOf(
+        HudSessionState.MAP_TAB,
+        HudSessionState.WILD_TAB,
+        1, 2, 3, 4, 5, 6
+    )
+
+    val tabRects: List<HudRect> = run {
+        val rects = arrayOfNulls<HudRect>(8)
         var x = 10f
-        for (i in 0 until 7) {
-            val w = if (i == 0) 58f else 44f
-            add(HudRect(x, 12f, x + w, 48f))
-            x += w + 5f
+        for (tabIndex in visualTabOrder) {
+            val w = when (tabIndex) {
+                HudSessionState.MAP_TAB, HudSessionState.WILD_TAB -> 58f
+                else -> 44f
+            }
+            rects[tabIndex] = HudRect(x, 12f, x + w, 48f)
+            x += w + TAB_GAP
         }
-        // Index 7: MAP tab cleanly spaced between P6 (ends at 362) and gameBadgeRect (starts at 476)
-        add(HudRect(374f, 12f, 438f, 48f))
+        rects.map { it!! }
     }
 
-    val gameBadgeRect = HudRect(476f, 12f, 584f, 48f)
     val closeRect = HudRect(592f, 12f, 630f, 48f)
+    val gameBadgeRect = HudRect(tabRects.maxOf { it.right }, 12f, closeRect.left, 48f)
     val headerRect = HudRect(10f, 56f, 630f, 126f)
     val shinyBadgeRect = HudRect(552f, 64f, 618f, 84f)
     val statsCardRect = HudRect(10f, 134f, 316f, 414f)
@@ -116,18 +126,27 @@ object HudLayout {
             return HudAction.Wake
         }
 
-        for (i in tabRects.indices) {
-            if (tabRects[i].containsWithSlop(x, y, TOUCH_SLOP)) {
-                val available = when (i) {
-                    HudSessionState.WILD_TAB -> state.enemy != null
-                    HudSessionState.MAP_TAB -> state.mapValid
-                    else -> state.party.getOrNull(i - 1) != null
+        val hitTab = visualTabOrder.firstOrNull { i -> tabRects[i].containsWithSlop(x, y, 0f) }
+            ?: visualTabOrder
+                .filter { i -> tabRects[i].containsWithSlop(x, y, TOUCH_SLOP) }
+                .minByOrNull { i ->
+                    val rect = tabRects[i]
+                    when {
+                        x < rect.left -> rect.left - x
+                        x > rect.right -> x - rect.right
+                        else -> 0f
+                    }
                 }
-                return if (available || i == state.selectedTab) {
-                    HudAction.SelectTab(i)
-                } else {
-                    null
-                }
+        if (hitTab != null) {
+            val available = when (hitTab) {
+                HudSessionState.WILD_TAB -> state.enemy != null
+                HudSessionState.MAP_TAB -> state.mapValid
+                else -> state.party.getOrNull(hitTab - 1) != null
+            }
+            return if (available || hitTab == state.selectedTab) {
+                HudAction.SelectTab(hitTab)
+            } else {
+                null
             }
         }
 

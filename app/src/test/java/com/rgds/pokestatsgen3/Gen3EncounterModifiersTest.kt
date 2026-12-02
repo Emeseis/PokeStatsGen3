@@ -139,6 +139,13 @@ class Gen3EncounterModifiersTest {
         assertEquals(1, res12.blockedSpeciesCount)
         assertEquals(50.0, res12.effectivePassRatePercent, 1e-6)
         assertFalse(res12.allBlockedByRepel)
+        assertEquals(1, res12.blockedEntries.size)
+        assertEquals("Zigzagoon", res12.blockedEntries[0].speciesName)
+        assertTrue(res12.blockedEntries[0].blockedByRepel)
+        assertEquals(0.0, res12.blockedEntries[0].effectivePercent, 1e-6)
+        assertEquals(10, res12.blockedEntries[0].minLevel)
+        assertEquals(11, res12.blockedEntries[0].maxLevel)
+        assertEquals(11, res12.maxUnlockLevel)
 
         // Repel Lv 20 blocks everything
         val simLv20 = mods.copy(repelLevel = 20, repelMode = RepelMode.PREVIEW)
@@ -146,11 +153,16 @@ class Gen3EncounterModifiersTest {
         assertTrue(res20.allBlockedByRepel)
         assertTrue(res20.entries.isEmpty())
         assertEquals(0.0, res20.effectivePassRatePercent, 1e-6)
+        assertEquals(listOf("Ralts", "Zigzagoon"), res20.blockedEntries.map { it.speciesName })
+        assertTrue(res20.blockedEntries.all { it.blockedByRepel && it.effectivePercent == 0.0 })
+        assertEquals(13, res20.maxUnlockLevel)
 
         // Repel OFF restores base rates
         val offRes = Gen3EncounterResolver.resolve(table, EncounterMethod.WALK, mods.copy(repelMode = RepelMode.OFF))!!
         assertFalse(offRes.repelApplied)
         assertEquals(100.0, offRes.effectivePassRatePercent, 1e-6)
+        assertTrue(offRes.blockedEntries.isEmpty())
+        assertNull(offRes.maxUnlockLevel)
     }
 
     @Test

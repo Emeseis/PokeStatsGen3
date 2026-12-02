@@ -183,7 +183,8 @@ data class ResolvedEncounterEntry(
     val basePercent: Double,
     val effectivePercent: Double,
     val deltaSign: Int = 0,
-    val dexStatus: DexStatus = DexStatus.UNKNOWN
+    val dexStatus: DexStatus = DexStatus.UNKNOWN,
+    val blockedByRepel: Boolean = false
 )
 
 data class ResolvedMapMethod(
@@ -211,7 +212,9 @@ data class ResolvedMapMethod(
     val roamerAlert: RoamerAlert? = null,
     val activeRoamer: RoamerAlert? = roamerAlert,
     val feebasRadar: FeebasRadarState? = null,
-    val swarmActive: Boolean = false
+    val swarmActive: Boolean = false,
+    val blockedEntries: List<ResolvedEncounterEntry> = emptyList(),
+    val maxUnlockLevel: Int? = null
 )
 
 /**
@@ -324,6 +327,7 @@ object Gen3EncounterResolver {
         val leadLv = modifiers.leadLevel ?: 0
 
         val accBySpecies = LinkedHashMap<Int, SpeciesAccumulator>()
+        val unrepelledBySpecies = LinkedHashMap<Int, SpeciesUnrepelledStats>()
         var totalSurvivingMass = 0.0
 
         for (i in workingSlots.indices) {
@@ -332,6 +336,13 @@ object Gen3EncounterResolver {
             val minLv = minOf(slot.minLevel, slot.maxLevel)
             val maxLv = maxOf(slot.minLevel, slot.maxLevel)
             val range = (maxLv - minLv + 1).coerceAtLeast(1)
+
+            val unrep = unrepelledBySpecies.getOrPut(slot.speciesId) {
+                SpeciesUnrepelledStats(minLv, maxLv)
+            }
+            if (minLv < unrep.minLevel) unrep.minLevel = minLv
+            if (maxLv > unrep.maxLevel) unrep.maxLevel = maxLv
+            unrep.prob += slotProb
 
             for (lv in minLv..maxLv) {
                 val lvProb = levelProbability(lv, minLv, maxLv, range, forceMaxLevel)
@@ -419,6 +430,62 @@ object Gen3EncounterResolver {
             else -> emptyList()
         }
 
+        val blockedEntries = if (repelApplied) {
+            val blockedList = ArrayList<ResolvedEncounterEntry>()
+            for ((speciesId, stats) in unrepelledBySpecies) {
+                if ((accBySpecies[speciesId]?.mass ?: 0.0) <= 1e-9) {
+                    val types = Gen3TypeChart.getTypes(speciesId)
+                    val dexStatus = Gen3Pokedex.getStatus(speciesId, modifiers.dexValid, modifiers.dexOwned, modifiers.dexSeen)
+                    blockedList.add(
+                        ResolvedEncounterEntry(
+                            speciesId = speciesId,
+                            speciesName = SpeciesTable.getName(speciesId),
+                            primaryType = types?.first,
+                            secondaryType = types?.second,
+                            minLevel = stats.minLevel,
+                            maxLevel = stats.maxLevel,
+                            evYield = SpeciesTable.getEvYield(speciesId),
+                            basePercent = basePercentBySpecies[speciesId] ?: (stats.prob * 100.0),
+                            effectivePercent = 0.0,
+                            deltaSign = -1,
+                            dexStatus = dexStatus,
+                            blockedByRepel = true
+                        )
+                    )
+                }
+            }
+            if (roamerCanSpawn && !roamerSurvivesRepel && roamer != null &&
+                blockedList.none { it.speciesId == roamer.speciesId }
+            ) {
+                val types = Gen3TypeChart.getTypes(roamer.speciesId)
+                val dexStatus = Gen3Pokedex.getStatus(roamer.speciesId, modifiers.dexValid, modifiers.dexOwned, modifiers.dexSeen)
+                blockedList.add(
+                    ResolvedEncounterEntry(
+                        speciesId = roamer.speciesId,
+                        speciesName = roamer.speciesName,
+                        primaryType = types?.first,
+                        secondaryType = types?.second,
+                        minLevel = roamer.level,
+                        maxLevel = roamer.level,
+                        evYield = SpeciesTable.getEvYield(roamer.speciesId),
+                        basePercent = 25.0,
+                        effectivePercent = 0.0,
+                        deltaSign = -1,
+                        dexStatus = dexStatus,
+                        blockedByRepel = true
+                    )
+                )
+            }
+            blockedList.sortedWith(
+                compareByDescending<ResolvedEncounterEntry> { it.maxLevel }
+                    .thenByDescending { it.basePercent }
+                    .thenBy { it.speciesId }
+            )
+        } else {
+            emptyList()
+        }
+        val maxUnlockLevel = blockedEntries.maxOfOrNull { it.maxLevel }
+
         val caughtCount = if (modifiers.dexValid) {
             baseSpeciesIds.count { speciesId ->
                 Gen3Pokedex.getStatus(speciesId, true, modifiers.dexOwned, modifiers.dexSeen) == DexStatus.CAUGHT
@@ -458,7 +525,9 @@ object Gen3EncounterResolver {
             roamerAlert = modifiers.roamerHere,
             activeRoamer = modifiers.activeRoamer,
             feebasRadar = modifiers.feebasRadar,
-            swarmActive = swarmInfo != null
+            swarmActive = swarmInfo != null,
+            blockedEntries = blockedEntries,
+            maxUnlockLevel = maxUnlockLevel
         )
     }
 
@@ -658,5 +727,11 @@ object Gen3EncounterResolver {
         var minLevel: Int,
         var maxLevel: Int,
         var mass: Double = 0.0
+    )
+
+    private class SpeciesUnrepelledStats(
+        var minLevel: Int,
+        var maxLevel: Int,
+        var prob: Double = 0.0
     )
 }

@@ -15,6 +15,8 @@ object HudCanvasRenderer {
     private const val COLOR_CARD = 0xFF141B2D.toInt()
     private const val COLOR_ROW_EVEN = 0xFF141B2D.toInt()
     private const val COLOR_ROW_ODD = 0xFF1A233A.toInt()
+    private const val COLOR_ROW_BLOCKED_EVEN = 0xFF0E1422.toInt()
+    private const val COLOR_ROW_BLOCKED_ODD = 0xFF111828.toInt()
     private const val COLOR_BORDER = 0xFF273654.toInt()
     private const val COLOR_TEXT_PRIMARY = 0xFFF1F5F9.toInt()
     private const val COLOR_TEXT_SECONDARY = 0xFFB8C4D9.toInt()
@@ -36,7 +38,16 @@ object HudCanvasRenderer {
     private const val COLOR_GAME_SAPPHIRE = 0xFF3B82F6.toInt()
     private const val COLOR_GAME_FIRERED = 0xFFFF7043.toInt()
     private const val COLOR_GAME_LEAFGREEN = 0xFFA3E635.toInt()
-    private const val COLOR_MAP_TEAL = 0xFF2DD4BF.toInt()
+    private const val COLOR_MAP_TAB = 0xFF009999.toInt()
+    private const val COLOR_MAP_TAB_MUTED = 0xFF006B6B.toInt()
+    private const val COLOR_MAP_TAB_TEXT = 0xFF26B8B8.toInt()
+    private const val COLOR_METHOD_WALK = 0xFF6BB37E.toInt()
+    private const val COLOR_METHOD_SURF = 0xFF5CA4E0.toInt()
+    private const val COLOR_METHOD_OLD_ROD = 0xFFC49A6C.toInt()
+    private const val COLOR_METHOD_GOOD_ROD = 0xFFD98276.toInt()
+    private const val COLOR_METHOD_SUPER_ROD = 0xFFA78BFA.toInt()
+    private const val COLOR_METHOD_ROCK_SMASH = 0xFFA6343A.toInt()
+    private const val COLOR_METHOD_ROCK_SMASH_TEXT = 0xFFD96B70.toInt()
     private const val COLOR_AMBER_MUTED = 0xFFB47B2B.toInt()
     private const val COLOR_BAR_TRACK = 0xFF1F2B47.toInt()
 
@@ -169,10 +180,10 @@ object HudCanvasRenderer {
                 HudSessionState.MAP_TAB -> {
                     when {
                         selected -> {
-                            bg = COLOR_MAP_TEAL; border = COLOR_MAP_TEAL; fg = COLOR_DARK_TEXT
+                            bg = COLOR_MAP_TAB; border = COLOR_MAP_TAB; fg = COLOR_BG
                         }
                         available -> {
-                            bg = COLOR_CARD; border = COLOR_MAP_TEAL; fg = COLOR_MAP_TEAL
+                            bg = COLOR_CARD; border = COLOR_MAP_TAB_MUTED; fg = COLOR_MAP_TAB_TEXT
                         }
                     }
                 }
@@ -370,20 +381,25 @@ object HudCanvasRenderer {
         } else {
             for ((method, rect) in HudLayout.methodPillRects(methods)) {
                 val selected = method == mapState.selectedMethod
+                val methodColor = resolveMethodColor(method)
+                val isDarkMethod = method == EncounterMethod.ROCK_SMASH
+                val selectedFg = if (isDarkMethod) COLOR_TEXT_PRIMARY else COLOR_BG
+                val unselectedBorder = withAlpha(methodColor, if (isDarkMethod) 175 else 110)
+                val unselectedFg = if (isDarkMethod) COLOR_METHOD_ROCK_SMASH_TEXT else withAlpha(methodColor, 215)
                 val rectF = rect.toRectF()
                 drawPill(
                     canvas,
                     rectF,
                     6f,
-                    if (selected) COLOR_MAP_TEAL else COLOR_ROW_ODD,
-                    if (selected) COLOR_MAP_TEAL else COLOR_BORDER,
+                    if (selected) methodColor else COLOR_ROW_ODD,
+                    if (selected) methodColor else unselectedBorder,
                     255
                 )
                 drawCenteredText(
                     canvas,
                     method.shortLabel,
                     rectF,
-                    if (selected) COLOR_DARK_TEXT else COLOR_TEXT_SECONDARY,
+                    if (selected) selectedFg else unselectedFg,
                     11f,
                     sansBoldTypeface,
                     255
@@ -466,32 +482,8 @@ object HudCanvasRenderer {
             return
         }
 
-        val entries = mapState.entries
-        if (mapState.allBlockedByRepel) {
-            val lvStr = mapState.repelLevel?.toString() ?: "?"
-            drawCenteredText(
-                canvas,
-                "Repel Lv $lvStr blocks all encounters here",
-                RectF(mapBodyRect.left, mapBodyRect.top, mapBodyRect.right, mapBodyRect.centerY() + 12f),
-                COLOR_AMBER,
-                14f,
-                sansBoldTypeface,
-                255
-            )
-            drawCenteredText(
-                canvas,
-                "Tap Repel pill above to switch to OFF",
-                RectF(mapBodyRect.left, mapBodyRect.centerY(), mapBodyRect.right, mapBodyRect.bottom),
-                COLOR_TEXT_MUTED,
-                11.5f,
-                sansTypeface,
-                255
-            )
-            drawMapCardFooter(canvas, mapState)
-            return
-        }
-
-        if (entries.isEmpty()) {
+        val displayEntries = mapState.entries + mapState.blockedEntries
+        if (displayEntries.isEmpty()) {
             drawCenteredText(canvas, "No wild encounters in this area", mapBodyRect, COLOR_TEXT_MUTED, 14f, sansTypeface, 255)
             fillPaint.color = COLOR_BORDER
             canvas.drawRect(20f, 373f, 620f, 374.5f, fillPaint)
@@ -506,10 +498,68 @@ object HudCanvasRenderer {
             return
         }
 
-        if (entries.size <= 7) {
-            drawSingleColumnEncounters(canvas, entries, mapState.dexValid)
+        val headerY: Float
+        val dividerY: Float
+        val rowStartY: Float
+        val rowsHeight: Float
+        if (mapState.allBlockedByRepel) {
+            val bannerRect = RectF(18f, 140f, 622f, 164f)
+            drawPill(canvas, bannerRect, 6f, COLOR_SHINY_BG, COLOR_AMBER_MUTED, 255)
+            textPaint.typeface = sansBoldTypeface
+            textPaint.textSize = 11.5f
+            val fm = textPaint.fontMetrics
+            val bannerBaseline = bannerRect.centerY() - (fm.ascent + fm.descent) / 2f
+            val lvStr = mapState.repelLevel?.toString() ?: "?"
+            drawText(
+                canvas,
+                "Repel Lv $lvStr blocks all encounters",
+                28f,
+                bannerBaseline,
+                COLOR_AMBER,
+                11.5f,
+                sansBoldTypeface,
+                Paint.Align.LEFT
+            )
+            val unlockLv = mapState.maxUnlockLevel
+            if (unlockLv != null) {
+                drawText(
+                    canvas,
+                    "Need lead \u2264 Lv $unlockLv to unlock",
+                    612f,
+                    bannerBaseline,
+                    COLOR_GOLD,
+                    11.5f,
+                    sansBoldTypeface,
+                    Paint.Align.RIGHT
+                )
+            } else {
+                drawText(
+                    canvas,
+                    "Tap Repel pill to switch OFF",
+                    612f,
+                    bannerBaseline,
+                    COLOR_TEXT_SECONDARY,
+                    11f,
+                    sansTypeface,
+                    Paint.Align.RIGHT
+                )
+            }
+            headerY = 182f
+            dividerY = 190f
+            rowStartY = 193f
+            rowsHeight = 178f
         } else {
-            drawCompactTwoColumnEncounters(canvas, entries, mapState.dexValid)
+            headerY = 158f
+            dividerY = 168f
+            rowStartY = 172f
+            rowsHeight = 200f
+        }
+
+        val methodBarColor = resolveMethodColor(mapState.selectedMethod)
+        if (displayEntries.size <= 7) {
+            drawSingleColumnEncounters(canvas, displayEntries, mapState.dexValid, headerY, dividerY, rowStartY, rowsHeight, methodBarColor)
+        } else {
+            drawCompactTwoColumnEncounters(canvas, displayEntries, mapState.dexValid, headerY, dividerY, rowStartY, rowsHeight)
         }
 
         drawMapCardFooter(canvas, mapState)
@@ -589,7 +639,16 @@ object HudCanvasRenderer {
         drawText(canvas, leftText, 24f, totalBaseY, leftColor, leftSize, sansTypeface, Paint.Align.LEFT)
     }
 
-    private fun drawSingleColumnEncounters(canvas: Canvas, entries: List<ResolvedEncounterEntry>, dexValid: Boolean) {
+    private fun drawSingleColumnEncounters(
+        canvas: Canvas,
+        entries: List<ResolvedEncounterEntry>,
+        dexValid: Boolean,
+        headerY: Float = 158f,
+        dividerY: Float = 168f,
+        rowStartY: Float = 172f,
+        rowsHeight: Float = 200f,
+        defaultBarColor: Int = COLOR_MAP_TAB
+    ) {
         val colName = if (dexValid) 38f else 24f
         val colTypes = 198f
         val colLv = 334f
@@ -598,78 +657,126 @@ object HudCanvasRenderer {
         val barLeft = 536f
         val barRight = 616f
 
-        drawText(canvas, "POK\u00C9MON", colName, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
-        drawText(canvas, "TYPES", colTypes, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
-        drawText(canvas, "LV", colLv, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.RIGHT)
-        drawText(canvas, "EV YIELD", colEv, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
-        drawText(canvas, "RATE", colRate, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "POK\u00C9MON", colName, headerY, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "TYPES", colTypes, headerY, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "LV", colLv, headerY, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "EV YIELD", colEv, headerY, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "RATE", colRate, headerY, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.RIGHT)
 
         fillPaint.color = COLOR_BORDER
-        canvas.drawRect(20f, 168f, 620f, 169.5f, fillPaint)
+        canvas.drawRect(20f, dividerY, 620f, dividerY + 1.5f, fillPaint)
 
-        val rowHeight = (200f / entries.size).coerceAtMost(33f)
-        val rowStartY = 172f
+        val rowHeight = (rowsHeight / entries.size).coerceAtMost(33f)
 
         for ((i, entry) in entries.withIndex()) {
             val top = rowStartY + i * rowHeight
             val bottom = top + rowHeight
-            fillPaint.color = if (i % 2 == 0) COLOR_ROW_EVEN else COLOR_ROW_ODD
+            val blocked = entry.blockedByRepel
+            fillPaint.color = when {
+                blocked && i % 2 == 0 -> COLOR_ROW_BLOCKED_EVEN
+                blocked -> COLOR_ROW_BLOCKED_ODD
+                i % 2 == 0 -> COLOR_ROW_EVEN
+                else -> COLOR_ROW_ODD
+            }
             canvas.drawRect(18f, top, 622f, bottom, fillPaint)
 
-            val rateColor = resolveDeltaColor(entry.deltaSign, defaultColor = COLOR_TEXT_PRIMARY)
-            val barColor = resolveDeltaColor(entry.deltaSign, defaultColor = COLOR_MAP_TEAL)
-
             val baseline = top + (rowHeight + 10f) / 2f
-            if (dexValid) {
-                drawPokeballStatusIcon(canvas, entry.dexStatus, 28f, top + rowHeight / 2f, 4.3f)
-            }
-            drawText(canvas, entry.speciesName, colName, baseline, COLOR_TEXT_PRIMARY, 13f, sansBoldTypeface, Paint.Align.LEFT)
-            drawCompactTypes(canvas, entry.primaryType, entry.secondaryType, colTypes, baseline, 11.5f)
-            drawText(canvas, formatLevelRange(entry.minLevel, entry.maxLevel), colLv, baseline, COLOR_CYAN, 12.5f, monoBoldTypeface, Paint.Align.RIGHT)
-            drawText(canvas, entry.evYield, colEv, baseline, COLOR_TEXT_SECONDARY, 11.5f, monoTypeface, Paint.Align.LEFT)
-            drawText(canvas, formatPercent(entry.effectivePercent), colRate, baseline, rateColor, 13f, monoBoldTypeface, Paint.Align.RIGHT)
+            if (blocked) {
+                val dimAlpha = 115
+                if (dexValid) {
+                    drawPokeballStatusIcon(canvas, entry.dexStatus, 28f, top + rowHeight / 2f, 4.3f, dimAlpha)
+                }
+                drawText(canvas, entry.speciesName, colName, baseline, withAlpha(COLOR_TEXT_PRIMARY, dimAlpha), 13f, sansBoldTypeface, Paint.Align.LEFT)
+                drawCompactTypes(canvas, entry.primaryType, entry.secondaryType, colTypes, baseline, 11.5f, dimAlpha)
+                drawText(canvas, formatLevelRange(entry.minLevel, entry.maxLevel), colLv, baseline, withAlpha(COLOR_CYAN, dimAlpha), 12.5f, monoBoldTypeface, Paint.Align.RIGHT)
+                drawText(canvas, entry.evYield, colEv, baseline, withAlpha(COLOR_TEXT_SECONDARY, dimAlpha), 11.5f, monoTypeface, Paint.Align.LEFT)
+                drawText(canvas, "0%", colRate, baseline, withAlpha(COLOR_RED_SOFT, 165), 13f, monoBoldTypeface, Paint.Align.RIGHT)
 
-            drawRateBar(canvas, barLeft, top + (rowHeight - 8f) / 2f, barRight, top + (rowHeight + 8f) / 2f, entry.effectivePercent, barColor)
+                val badgeRect = RectF(barLeft, top + (rowHeight - 16f) / 2f, barRight, top + (rowHeight + 16f) / 2f)
+                drawPill(canvas, badgeRect, 4f, COLOR_BG, withAlpha(COLOR_AMBER_MUTED, 170), 255)
+                drawCenteredText(canvas, "\u2264 Lv ${entry.maxLevel}", badgeRect, COLOR_AMBER, 10.5f, monoBoldTypeface, 210)
+            } else {
+                val rateColor = resolveDeltaColor(entry.deltaSign, defaultColor = COLOR_TEXT_PRIMARY)
+                val barColor = resolveDeltaColor(entry.deltaSign, defaultColor = defaultBarColor)
+
+                if (dexValid) {
+                    drawPokeballStatusIcon(canvas, entry.dexStatus, 28f, top + rowHeight / 2f, 4.3f)
+                }
+                drawText(canvas, entry.speciesName, colName, baseline, COLOR_TEXT_PRIMARY, 13f, sansBoldTypeface, Paint.Align.LEFT)
+                drawCompactTypes(canvas, entry.primaryType, entry.secondaryType, colTypes, baseline, 11.5f)
+                drawText(canvas, formatLevelRange(entry.minLevel, entry.maxLevel), colLv, baseline, COLOR_CYAN, 12.5f, monoBoldTypeface, Paint.Align.RIGHT)
+                drawText(canvas, entry.evYield, colEv, baseline, COLOR_TEXT_SECONDARY, 11.5f, monoTypeface, Paint.Align.LEFT)
+                drawText(canvas, formatPercent(entry.effectivePercent), colRate, baseline, rateColor, 13f, monoBoldTypeface, Paint.Align.RIGHT)
+
+                drawRateBar(canvas, barLeft, top + (rowHeight - 8f) / 2f, barRight, top + (rowHeight + 8f) / 2f, entry.effectivePercent, barColor)
+            }
         }
     }
 
-    private fun drawCompactTwoColumnEncounters(canvas: Canvas, entries: List<ResolvedEncounterEntry>, dexValid: Boolean) {
+    private fun drawCompactTwoColumnEncounters(
+        canvas: Canvas,
+        entries: List<ResolvedEncounterEntry>,
+        dexValid: Boolean,
+        headerY: Float = 158f,
+        dividerY: Float = 168f,
+        rowStartY: Float = 172f,
+        rowsHeight: Float = 200f
+    ) {
         val leftNameX = if (dexValid) 35f else 22f
         val leftTypeX = if (dexValid) 146f else 142f
         val rightNameX = if (dexValid) 345f else 332f
         val rightTypeX = if (dexValid) 456f else 452f
 
-        drawText(canvas, "POK\u00C9MON", leftNameX, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.LEFT)
-        drawText(canvas, "LV", 228f, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
-        drawText(canvas, "RATE", 308f, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "POK\u00C9MON", leftNameX, headerY, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "LV", 228f, headerY, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "RATE", 308f, headerY, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
 
-        drawText(canvas, "POK\u00C9MON", rightNameX, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.LEFT)
-        drawText(canvas, "LV", 538f, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
-        drawText(canvas, "RATE", 616f, 158f, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "POK\u00C9MON", rightNameX, headerY, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "LV", 538f, headerY, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
+        drawText(canvas, "RATE", 616f, headerY, COLOR_TEXT_MUTED, 10.5f, sansBoldTypeface, Paint.Align.RIGHT)
 
         fillPaint.color = COLOR_BORDER
-        canvas.drawRect(20f, 168f, 620f, 169.5f, fillPaint)
-        canvas.drawRect(319.5f, 144f, 321f, 370f, fillPaint)
+        canvas.drawRect(20f, dividerY, 620f, dividerY + 1.5f, fillPaint)
+        canvas.drawRect(319.5f, headerY - 14f, 321f, 370f, fillPaint)
 
         val rows = ((entries.size + 1) / 2).coerceIn(1, 6)
-        val rowHeight = (200f / rows).coerceAtMost(33f)
-        val rowStartY = 172f
+        val rowHeight = (rowsHeight / rows).coerceAtMost(33f)
 
         for (r in 0 until rows) {
             val top = rowStartY + r * rowHeight
             val bottom = top + rowHeight
-            fillPaint.color = if (r % 2 == 0) COLOR_ROW_EVEN else COLOR_ROW_ODD
+            val leftEntry = entries.getOrNull(r)
+            val rightEntry = entries.getOrNull(r + rows)
+
+            fillPaint.color = when {
+                leftEntry?.blockedByRepel == true && r % 2 == 0 -> COLOR_ROW_BLOCKED_EVEN
+                leftEntry?.blockedByRepel == true -> COLOR_ROW_BLOCKED_ODD
+                r % 2 == 0 -> COLOR_ROW_EVEN
+                else -> COLOR_ROW_ODD
+            }
             canvas.drawRect(18f, top, 316f, bottom, fillPaint)
+
+            fillPaint.color = when {
+                rightEntry?.blockedByRepel == true && r % 2 == 0 -> COLOR_ROW_BLOCKED_EVEN
+                rightEntry?.blockedByRepel == true -> COLOR_ROW_BLOCKED_ODD
+                r % 2 == 0 -> COLOR_ROW_EVEN
+                else -> COLOR_ROW_ODD
+            }
             canvas.drawRect(324f, top, 622f, bottom, fillPaint)
+
             val baseline = top + (rowHeight + 9f) / 2f
             val centerY = top + rowHeight / 2f
 
-            entries.getOrNull(r)?.let { left ->
-                if (dexValid) drawPokeballStatusIcon(canvas, left.dexStatus, 26f, centerY, 3.8f)
+            leftEntry?.let { left ->
+                if (dexValid) {
+                    drawPokeballStatusIcon(canvas, left.dexStatus, 26f, centerY, 3.8f, if (left.blockedByRepel) 115 else 255)
+                }
                 drawCompactCell(canvas, left, leftNameX, leftTypeX, 228f, 308f, baseline)
             }
-            entries.getOrNull(r + rows)?.let { right ->
-                if (dexValid) drawPokeballStatusIcon(canvas, right.dexStatus, 336f, centerY, 3.8f)
+            rightEntry?.let { right ->
+                if (dexValid) {
+                    drawPokeballStatusIcon(canvas, right.dexStatus, 336f, centerY, 3.8f, if (right.blockedByRepel) 115 else 255)
+                }
                 drawCompactCell(canvas, right, rightNameX, rightTypeX, 538f, 616f, baseline)
             }
         }
@@ -680,30 +787,31 @@ object HudCanvasRenderer {
         status: DexStatus,
         cx: Float,
         cy: Float,
-        radius: Float
+        radius: Float,
+        alpha: Int = 255
     ) {
         when (status) {
             DexStatus.CAUGHT -> {
                 val ballRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
-                fillPaint.color = 0xFFEF5350.toInt()
+                fillPaint.color = withAlpha(0xFFEF5350.toInt(), alpha)
                 canvas.drawArc(ballRect, 180f, 180f, true, fillPaint)
-                fillPaint.color = COLOR_TEXT_PRIMARY
+                fillPaint.color = withAlpha(COLOR_TEXT_PRIMARY, alpha)
                 canvas.drawArc(ballRect, 0f, 180f, true, fillPaint)
-                fillPaint.color = COLOR_BG
+                fillPaint.color = withAlpha(COLOR_BG, alpha)
                 canvas.drawRect(cx - radius, cy - 0.8f, cx + radius, cy + 0.8f, fillPaint)
                 canvas.drawCircle(cx, cy, radius * 0.42f, fillPaint)
-                fillPaint.color = COLOR_TEXT_PRIMARY
+                fillPaint.color = withAlpha(COLOR_TEXT_PRIMARY, alpha)
                 canvas.drawCircle(cx, cy, radius * 0.24f, fillPaint)
                 val prevStroke = strokePaint.strokeWidth
                 strokePaint.strokeWidth = 0.9f
-                strokePaint.color = COLOR_BG
+                strokePaint.color = withAlpha(COLOR_BG, alpha)
                 canvas.drawCircle(cx, cy, radius, strokePaint)
                 strokePaint.strokeWidth = prevStroke
             }
             DexStatus.SEEN -> {
                 val prevStroke = strokePaint.strokeWidth
                 strokePaint.strokeWidth = 1.1f
-                strokePaint.color = COLOR_TEXT_MUTED
+                strokePaint.color = withAlpha(COLOR_TEXT_MUTED, alpha)
                 canvas.drawCircle(cx, cy, radius, strokePaint)
                 canvas.drawLine(cx - radius, cy, cx - radius * 0.35f, cy, strokePaint)
                 canvas.drawLine(cx + radius * 0.35f, cy, cx + radius, cy, strokePaint)
@@ -711,7 +819,7 @@ object HudCanvasRenderer {
                 strokePaint.strokeWidth = prevStroke
             }
             DexStatus.UNSEEN -> {
-                fillPaint.color = COLOR_BORDER
+                fillPaint.color = withAlpha(COLOR_BORDER, alpha)
                 canvas.drawCircle(cx, cy, radius * 0.42f, fillPaint)
             }
             DexStatus.UNKNOWN -> Unit
@@ -727,11 +835,20 @@ object HudCanvasRenderer {
         rateRightX: Float,
         baseline: Float
     ) {
-        val rateColor = resolveDeltaColor(entry.deltaSign, defaultColor = COLOR_TEXT_PRIMARY)
-        drawText(canvas, entry.speciesName, nameX, baseline, COLOR_TEXT_PRIMARY, 11.5f, sansBoldTypeface, Paint.Align.LEFT)
-        drawCompactTypes(canvas, entry.primaryType, entry.secondaryType, typeX, baseline, 10f)
-        drawText(canvas, formatLevelRange(entry.minLevel, entry.maxLevel), lvRightX, baseline, COLOR_CYAN, 11f, monoBoldTypeface, Paint.Align.RIGHT)
-        drawText(canvas, formatPercent(entry.effectivePercent), rateRightX, baseline, rateColor, 11.5f, monoBoldTypeface, Paint.Align.RIGHT)
+        if (entry.blockedByRepel) {
+            val dimAlpha = 115
+            drawText(canvas, entry.speciesName, nameX, baseline, withAlpha(COLOR_TEXT_PRIMARY, dimAlpha), 11.5f, sansBoldTypeface, Paint.Align.LEFT)
+            drawCompactTypes(canvas, entry.primaryType, entry.secondaryType, typeX, baseline, 10f, dimAlpha)
+            drawText(canvas, formatLevelRange(entry.minLevel, entry.maxLevel), lvRightX, baseline, withAlpha(COLOR_CYAN, dimAlpha), 11f, monoBoldTypeface, Paint.Align.RIGHT)
+            drawText(canvas, "\u2264${entry.maxLevel}", rateRightX - 28f, baseline, withAlpha(COLOR_AMBER, 200), 10f, monoBoldTypeface, Paint.Align.RIGHT)
+            drawText(canvas, "0%", rateRightX, baseline, withAlpha(COLOR_RED_SOFT, 165), 11f, monoBoldTypeface, Paint.Align.RIGHT)
+        } else {
+            val rateColor = resolveDeltaColor(entry.deltaSign, defaultColor = COLOR_TEXT_PRIMARY)
+            drawText(canvas, entry.speciesName, nameX, baseline, COLOR_TEXT_PRIMARY, 11.5f, sansBoldTypeface, Paint.Align.LEFT)
+            drawCompactTypes(canvas, entry.primaryType, entry.secondaryType, typeX, baseline, 10f)
+            drawText(canvas, formatLevelRange(entry.minLevel, entry.maxLevel), lvRightX, baseline, COLOR_CYAN, 11f, monoBoldTypeface, Paint.Align.RIGHT)
+            drawText(canvas, formatPercent(entry.effectivePercent), rateRightX, baseline, rateColor, 11.5f, monoBoldTypeface, Paint.Align.RIGHT)
+        }
     }
 
     private fun drawCompactTypes(
@@ -740,15 +857,16 @@ object HudCanvasRenderer {
         secondary: PokemonType?,
         startX: Float,
         baseline: Float,
-        sizeSp: Float
+        sizeSp: Float,
+        alpha: Int = 255
     ) {
         if (primary == null) return
-        drawText(canvas, primary.shortCode, startX, baseline, TYPE_COLORS[primary.ordinal], sizeSp, monoBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, primary.shortCode, startX, baseline, withAlpha(TYPE_COLORS[primary.ordinal], alpha), sizeSp, monoBoldTypeface, Paint.Align.LEFT)
         if (secondary != null) {
             val x = startX + textPaint.measureText(primary.shortCode) + 3f
-            drawText(canvas, "/", x, baseline, COLOR_TEXT_MUTED, sizeSp, monoTypeface, Paint.Align.LEFT)
+            drawText(canvas, "/", x, baseline, withAlpha(COLOR_TEXT_MUTED, alpha), sizeSp, monoTypeface, Paint.Align.LEFT)
             val x2 = x + textPaint.measureText("/") + 3f
-            drawText(canvas, secondary.shortCode, x2, baseline, TYPE_COLORS[secondary.ordinal], sizeSp, monoBoldTypeface, Paint.Align.LEFT)
+            drawText(canvas, secondary.shortCode, x2, baseline, withAlpha(TYPE_COLORS[secondary.ordinal], alpha), sizeSp, monoBoldTypeface, Paint.Align.LEFT)
         }
     }
 
@@ -1203,11 +1321,33 @@ object HudCanvasRenderer {
         }
     }
 
+    private fun resolveMethodColor(method: EncounterMethod?): Int {
+        return when (method) {
+            EncounterMethod.WALK -> COLOR_METHOD_WALK
+            EncounterMethod.SURF -> COLOR_METHOD_SURF
+            EncounterMethod.OLD_ROD -> COLOR_METHOD_OLD_ROD
+            EncounterMethod.GOOD_ROD -> COLOR_METHOD_GOOD_ROD
+            EncounterMethod.SUPER_ROD -> COLOR_METHOD_SUPER_ROD
+            EncounterMethod.ROCK_SMASH -> COLOR_METHOD_ROCK_SMASH
+            null -> COLOR_MAP_TAB
+        }
+    }
+
+    private fun withAlpha(color: Int, alpha: Int): Int {
+        return (color and 0x00FFFFFF) or ((alpha.coerceIn(0, 255)) shl 24)
+    }
+
     private fun drawGameTitleIndicator(canvas: Canvas, gameName: String, gameColor: Int) {
-        textPaint.typeface = sansBoldTypeface
-        textPaint.textSize = 13f
         val dotRadius = 3.2f
         val gap = 6f
+        val maxWidth = (gameBadgeRect.width() - 12f).coerceAtLeast(20f)
+        var textSize = 13f
+        textPaint.typeface = sansBoldTypeface
+        textPaint.textSize = textSize
+        while (textSize > 10f && dotRadius * 2f + gap + textPaint.measureText(gameName) > maxWidth) {
+            textSize -= 0.5f
+            textPaint.textSize = textSize
+        }
         val textWidth = textPaint.measureText(gameName)
         val totalWidth = dotRadius * 2f + gap + textWidth
         val startX = gameBadgeRect.centerX() - totalWidth / 2f
@@ -1218,17 +1358,19 @@ object HudCanvasRenderer {
 
         val fm = textPaint.fontMetrics
         val baseline = centerY - (fm.ascent + fm.descent) / 2f
-        drawText(canvas, gameName, startX + dotRadius * 2f + gap, baseline, gameColor, 13f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, gameName, startX + dotRadius * 2f + gap, baseline, gameColor, textSize, sansBoldTypeface, Paint.Align.LEFT)
     }
 
     private fun drawPill(canvas: Canvas, rect: RectF, radius: Float, fill: Int, stroke: Int, alpha: Int) {
+        val fillAlpha = ((fill ushr 24) * alpha) / 255
         fillPaint.color = fill
-        fillPaint.alpha = alpha
+        fillPaint.alpha = fillAlpha
         canvas.drawRoundRect(rect, radius, radius, fillPaint)
         fillPaint.alpha = 255
 
+        val strokeAlpha = ((stroke ushr 24) * alpha) / 255
         strokePaint.color = stroke
-        strokePaint.alpha = alpha
+        strokePaint.alpha = strokeAlpha
         canvas.drawRoundRect(rect, radius, radius, strokePaint)
         strokePaint.alpha = 255
     }
@@ -1259,8 +1401,9 @@ object HudCanvasRenderer {
         tf: Typeface?,
         alpha: Int
     ) {
+        val effectiveAlpha = ((color ushr 24) * alpha) / 255
         textPaint.color = color
-        textPaint.alpha = alpha
+        textPaint.alpha = effectiveAlpha
         textPaint.textSize = sizeSp
         textPaint.typeface = tf
         textPaint.textAlign = Paint.Align.CENTER
