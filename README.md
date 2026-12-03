@@ -2,6 +2,16 @@
 
 Second-screen addon for **GammaOS Core 1.4.4** on the **Anbernic RGDS**, designed to integrate with **Nano Launcher** and display a real-time HUD on the **bottom screen (`640×480`)** while playing vanilla Gen 3 Pokémon games (**Ruby, Sapphire, Emerald, FireRed, and LeafGreen** — supported regions and revisions) in the **`gpSP` RetroArch core included with GammaOS**.
 
+## Screenshots
+
+| Overworld `MAP` — Encounters, Pokédex & Active Modifiers | Wild Battle — Live IVs, Held Item, EV Yield & Type Defenses |
+| :---: | :---: |
+| ![Overworld MAP](docs/screenshots/map_encounters.png) | ![Wild Battle](docs/screenshots/wild_encounter.png) |
+
+| Repel Trick | Party Inspector | Double Battles | Egg Tracker |
+| :---: | :---: | :---: | :---: |
+| ![Repel Trick](docs/screenshots/map_repel_trick.png) | ![Party Inspector](docs/screenshots/party_stats.png) | ![Double Battles](docs/screenshots/trainer_double_battle.png) | ![Egg Tracker](docs/screenshots/egg_tracker.png) |
+
 ## How It Integrates with GammaOS on RGDS
 
 - **System-level addon:** starts automatically at boot via Magisk `service.d` (`/data/adb/service.d/pokestatsgen3.sh`), launching `PokeStatsHudDaemon` (`app_process64`) and handling Deep Sleep / clamshell lid cycles.
