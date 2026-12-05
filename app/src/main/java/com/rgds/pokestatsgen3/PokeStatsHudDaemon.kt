@@ -94,7 +94,11 @@ object PokeStatsHudDaemon {
         activeBrightnessMode = prefs.brightnessMode
         brightnessMode = prefs.brightnessMode
         sessionState.applyPreferences(prefs.autoModeEnabled, prefs.repelMode)
-        memoryReader = MemoryReader(binaryPath, useSu = false)
+        memoryReader = MemoryReader(
+            binaryPath,
+            useSu = false,
+            shouldContinue = { running && !isSystemPaused() }
+        )
         touchGrabber = TouchGrabber(
             binaryPath = binaryPath,
             deviceName = TOUCH_DEVICE_NAME,
@@ -192,6 +196,10 @@ object PokeStatsHudDaemon {
         if (snapshot == null) {
             activePollTicks = 0
             val probe = memoryReader.probe()
+            if (isSystemPaused()) {
+                onSystemPaused()
+                return false
+            }
             if (probe == null || !probe.isReady) {
                 resetGameDetection()
                 onGameEnded(clearDismissed = true)
@@ -213,6 +221,10 @@ object PokeStatsHudDaemon {
             }
 
             val probedSnap = memoryReader.readSnapshot(resolved)
+            if (isSystemPaused()) {
+                onSystemPaused()
+                return false
+            }
             if (probedSnap == null || !probedSnap.isOk) {
                 onGameEnded()
                 return false
@@ -221,6 +233,10 @@ object PokeStatsHudDaemon {
             snapshot = probedSnap
         }
 
+        if (isSystemPaused()) {
+            onSystemPaused()
+            return false
+        }
         val activeGame = game ?: return false
         val activeSnapshot = snapshot
         val decodedParty = if (activeSnapshot.partyCount in 1..Gen3Decoder.PARTY_SIZE) {

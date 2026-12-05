@@ -2,12 +2,12 @@ package com.rgds.pokestatsgen3
 
 import android.content.Context
 import java.io.BufferedReader
-import java.io.BufferedWriter
 import java.io.Closeable
 import java.io.File
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 data class ProbeResult(
     val status: String,
@@ -183,11 +183,22 @@ data class MemorySnapshot(
 
 class MemoryReader(
     private val binaryPath: String,
-    private val useSu: Boolean = true
+    private val useSu: Boolean = true,
+    private val shouldContinue: () -> Boolean = { true },
+    private val startProcess: (() -> Process)? = null
 ) : Closeable {
-    private var process: Process? = null
-    private var stdinWriter: BufferedWriter? = null
-    private var stdoutReader: BufferedReader? = null
+    private class Connection(val process: Process) {
+        val input = process.inputStream.bufferedReader(Charsets.UTF_8)
+        val output = process.outputStream.bufferedWriter(Charsets.UTF_8)
+        val worker = Executors.newSingleThreadExecutor { work ->
+            Thread(work, "PokeStatsReaderIPC").apply { isDaemon = true }
+        }
+    }
+
+    private var connection: Connection? = null
+    private var retiring: Thread? = null
+    private var retryAtNs = 0L
+    private var failureCount = 0
 
     @Synchronized
     fun probe(): ProbeResult? {
@@ -229,7 +240,8 @@ class MemoryReader(
 
     @Synchronized
     fun readRaw(gbaAddr: Int, length: Int): ByteArray? {
-        val line = sendCommand("READ %X %d".format(gbaAddr, length)) ?: return null
+        if (length !in 1..262_144) return null
+        val line = sendCommand("READ %X %d".format(gbaAddr, length), length * 2 + 128) ?: return null
         if (extractJsonString(line, "status") != "OK") return null
         val hex = extractJsonString(line, "hex") ?: return null
         return hexToBytes(hex)
@@ -237,68 +249,98 @@ class MemoryReader(
 
     @Synchronized
     override fun close() {
-        val proc = process
-        runCatching {
-            stdinWriter?.apply {
-                write("QUIT\n")
-                flush()
-                close()
-            }
-        }
-        runCatching { stdoutReader?.close() }
-        if (proc != null) {
+        val stale = connection ?: return
+        connection = null
+        stale.worker.shutdownNow()
+        retiring = Thread({
             runCatching {
-                proc.destroy()
-                if (!proc.waitFor(200, TimeUnit.MILLISECONDS)) {
-                    proc.destroyForcibly()
-                }
+                stale.process.destroyForcibly()
+                stale.process.waitFor(200, TimeUnit.MILLISECONDS)
             }
+            runCatching { stale.input.close() }
+            runCatching { stale.output.close() }
+            stale.worker.awaitTermination(1, TimeUnit.SECONDS)
+        }, "PokeStatsReaderCleanup").apply {
+            isDaemon = true
+            start()
         }
-        stdinWriter = null
-        stdoutReader = null
-        process = null
     }
 
-    private fun ensureProcess(): Boolean {
-        val current = process
-        if (current != null && current.isAlive) return true
+    private fun ensureConnection(): Connection? {
+        connection?.takeIf { it.process.isAlive }?.let { return it }
         close()
+        if (retiring?.isAlive == true || System.nanoTime() < retryAtNs) return null
 
         return try {
-            val pb = if (useSu) ProcessBuilder("su", "-c", "$binaryPath --daemon") else ProcessBuilder(binaryPath, "--daemon")
-            val proc = pb
-                .redirectError(ProcessBuilder.Redirect.to(File("/dev/null")))
-                .start()
-            process = proc
-            stdinWriter = BufferedWriter(OutputStreamWriter(proc.outputStream, Charsets.UTF_8))
-            stdoutReader = BufferedReader(InputStreamReader(proc.inputStream, Charsets.UTF_8))
-            true
+            val proc = startProcess?.invoke() ?: run {
+                val pb = if (useSu) {
+                    ProcessBuilder("su", "-c", "$binaryPath --daemon")
+                } else {
+                    ProcessBuilder(binaryPath, "--daemon")
+                }
+                pb.redirectError(ProcessBuilder.Redirect.to(File("/dev/null"))).start()
+            }
+            Connection(proc).also { connection = it }
         } catch (_: Exception) {
-            close()
-            false
+            noteFailure()
+            null
         }
     }
 
-    private fun sendCommand(command: String): String? {
-        repeat(2) {
-            if (!ensureProcess()) return null
-            try {
-                val writer = stdinWriter ?: return@repeat
-                val reader = stdoutReader ?: return@repeat
-                writer.write(command)
-                writer.newLine()
-                writer.flush()
-                val response = reader.readLine()
-                if (response != null) return response
-            } catch (_: Exception) {
-                // Retry once with a fresh daemon process.
-            }
-            close()
+    private fun noteFailure() {
+        failureCount = (failureCount + 1).coerceAtMost(5)
+        retryAtNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(150L shl (failureCount - 1))
+    }
+
+    private fun sendCommand(command: String, maxChars: Int = 8_192): String? {
+        if (!shouldContinue()) return null
+        val current = ensureConnection() ?: return null
+        val response = current.worker.submit<String?> {
+            current.output.write(command)
+            current.output.newLine()
+            current.output.flush()
+            readBoundedLine(current.input, maxChars)
         }
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(750)
+        try {
+            while (shouldContinue()) {
+                val remaining = deadline - System.nanoTime()
+                if (remaining <= 0L) break
+                try {
+                    val line = response.get(minOf(remaining, TimeUnit.MILLISECONDS.toNanos(50)), TimeUnit.NANOSECONDS)
+                    if (line == null || !line.startsWith('{') || !line.endsWith('}')) break
+                    failureCount = 0
+                    return line
+                } catch (_: TimeoutException) {
+                    // Check system pause and shutdown while the worker owns the pipe.
+                }
+            }
+        } catch (_: ExecutionException) {
+            // Reconnect on the next eligible poll.
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        response.cancel(true)
+        close()
+        if (shouldContinue()) noteFailure()
         return null
     }
 
     companion object {
+        internal fun readBoundedLine(reader: BufferedReader, limit: Int): String? {
+            val line = StringBuilder(minOf(limit, 4_096))
+            while (true) {
+                when (val ch = reader.read()) {
+                    -1 -> return null
+                    '\n'.code -> return line.toString().trimEnd('\r')
+                    else -> {
+                        if (line.length == limit) return null
+                        line.append(ch.toChar())
+                    }
+                }
+            }
+        }
+
         private const val FALLBACK_BINARY = "/data/local/tmp/pokestats_reader"
 
         fun resolveBinaryPath(context: Context): String {
