@@ -51,6 +51,17 @@ class MemoryReaderTest {
         assertNull(MemoryReader.parseProbeJson(json.replace("processStart", "other"))!!.identity)
     }
 
+    @Test
+    fun parsesTypedFieldsOnceAndRejectsTruncatedOrDuplicateMessages() {
+        val input = """{"romPath":"a/\u00E9\\b.gba","status":"OK","pid":42,"ewramMapped":true}"""
+        val fields = FlatJson.parse(input)!!
+        assertEquals("a/é\\b.gba", fields.string("romPath"))
+        assertEquals(42L, fields.long("pid"))
+        assertEquals(true, fields.boolean("ewramMapped"))
+        assertNull(FlatJson.parse(input.dropLast(1)))
+        assertNull(FlatJson.parse("""{"status":"OK","status":"BAD"}"""))
+    }
+
     private class FakeProcess(
         private val source: InputStream,
         private val onDestroy: () -> Unit = {}

@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.BufferedReader
 import java.io.Closeable
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -213,12 +214,14 @@ class MemoryReader(
 ) : Closeable {
     private class Connection(val process: Process) {
         val input = process.inputStream.bufferedReader(Charsets.UTF_8)
+        val lines = BoundedReader(input)
         val output = process.outputStream.bufferedWriter(Charsets.UTF_8)
         val worker = Executors.newSingleThreadExecutor { work ->
             Thread(work, "PokeStatsReaderIPC").apply { isDaemon = true }
         }
     }
 
+    private val snapshotCommands = HashMap<Gen3GameConfig, String>()
     private var connection: Connection? = null
     private var retiring: Thread? = null
     private var retryAtNs = 0L
@@ -232,33 +235,36 @@ class MemoryReader(
 
     @Synchronized
     fun readSnapshot(game: Gen3GameConfig): MemorySnapshot? {
-        val cmd = "SNAP %X %X %X %X %X %X %X %X %d %X %X %X %X %X %X %X %d %X %X %X %X %X %d %X %X".format(
-            game.partyAddr,
-            game.partyCountAddr,
-            game.enemyAddr,
-            game.seedAddr,
-            game.seed0Addr,
-            game.battleTypeFlagsAddr,
-            game.battlersCountAddr,
-            game.saveBlock1Addr,
-            if (game.saveBlock1IsPtr) 1 else 0,
-            game.inBattleAddr,
-            game.repelVarOffset,
-            game.playerAvatarAddr,
-            game.objectEventsAddr,
-            game.specialVarItemIdAddr,
-            game.fluteFlagOffset,
-            game.saveBlock2Addr,
-            if (game.saveBlock2IsPtr) 1 else 0,
-            game.roamerOffset,
-            game.roamerLocAddr,
-            game.outbreakOffset,
-            game.feebasSeedOffset,
-            game.battleStructAddr,
-            if (game.battleStructIsPtr) 1 else 0,
-            game.monToSwitchIntoIdOffset,
-            game.daycareStepOffset
-        )
+        val cmd = snapshotCommands.getOrPut(game) {
+            "SNAP %X %X %X %X %X %X %X %X %d %X %X %X %X %X %X %X %d %X %X %X %X %X %d %X %X".format(
+                Locale.ROOT,
+                game.partyAddr,
+                game.partyCountAddr,
+                game.enemyAddr,
+                game.seedAddr,
+                game.seed0Addr,
+                game.battleTypeFlagsAddr,
+                game.battlersCountAddr,
+                game.saveBlock1Addr,
+                if (game.saveBlock1IsPtr) 1 else 0,
+                game.inBattleAddr,
+                game.repelVarOffset,
+                game.playerAvatarAddr,
+                game.objectEventsAddr,
+                game.specialVarItemIdAddr,
+                game.fluteFlagOffset,
+                game.saveBlock2Addr,
+                if (game.saveBlock2IsPtr) 1 else 0,
+                game.roamerOffset,
+                game.roamerLocAddr,
+                game.outbreakOffset,
+                game.feebasSeedOffset,
+                game.battleStructAddr,
+                if (game.battleStructIsPtr) 1 else 0,
+                game.monToSwitchIntoIdOffset,
+                game.daycareStepOffset
+            )
+        }
         val line = sendCommand(cmd) ?: return null
         return parseSnapshotJson(line)
     }
@@ -266,9 +272,10 @@ class MemoryReader(
     @Synchronized
     fun readRaw(gbaAddr: Int, length: Int): ByteArray? {
         if (length !in 1..262_144) return null
-        val line = sendCommand("READ %X %d".format(gbaAddr, length), length * 2 + 128) ?: return null
-        if (extractJsonString(line, "status") != "OK") return null
-        val hex = extractJsonString(line, "hex") ?: return null
+        val line = sendCommand("READ %X %d".format(Locale.ROOT, gbaAddr, length), length * 2 + 128) ?: return null
+        val fields = FlatJson.parse(line) ?: return null
+        if (fields.string("status") != "OK") return null
+        val hex = fields.string("hex") ?: return null
         return hexToBytes(hex)
     }
 
@@ -324,7 +331,7 @@ class MemoryReader(
             current.output.write(command)
             current.output.newLine()
             current.output.flush()
-            readBoundedLine(current.input, maxChars)
+            current.lines.readLine(maxChars)
         }
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(750)
         try {
@@ -352,19 +359,8 @@ class MemoryReader(
     }
 
     companion object {
-        internal fun readBoundedLine(reader: BufferedReader, limit: Int): String? {
-            val line = StringBuilder(minOf(limit, 4_096))
-            while (true) {
-                when (val ch = reader.read()) {
-                    -1 -> return null
-                    '\n'.code -> return line.toString().trimEnd('\r')
-                    else -> {
-                        if (line.length == limit) return null
-                        line.append(ch.toChar())
-                    }
-                }
-            }
-        }
+        internal fun readBoundedLine(reader: BufferedReader, limit: Int): String? =
+            BoundedReader(reader).readLine(limit)
 
         private const val FALLBACK_BINARY = "/data/local/tmp/pokestats_reader"
 
@@ -381,89 +377,91 @@ class MemoryReader(
         }
 
         fun parseProbeJson(json: String): ProbeResult? {
-            val status = extractJsonString(json, "status") ?: return null
+            val fields = FlatJson.parse(json) ?: return null
+            val status = fields.string("status") ?: return null
             return ProbeResult(
                 status = status,
-                pid = extractJsonLong(json, "pid")?.toInt() ?: -1,
-                gpspBase = extractJsonString(json, "gpspBase") ?: "",
-                gpspSize = extractJsonLong(json, "gpspSize") ?: 0L,
-                ewramMapped = extractJsonBoolean(json, "ewramMapped") ?: false,
-                iwramMapped = extractJsonBoolean(json, "iwramMapped") ?: false,
-                romPath = extractJsonString(json, "romPath") ?: "",
-                gameCode = extractJsonString(json, "gameCode") ?: "",
-                identity = parseIdentity(json)
+                pid = fields.long("pid")?.toInt() ?: -1,
+                gpspBase = fields.string("gpspBase") ?: "",
+                gpspSize = fields.long("gpspSize") ?: 0L,
+                ewramMapped = fields.boolean("ewramMapped") ?: false,
+                iwramMapped = fields.boolean("iwramMapped") ?: false,
+                romPath = fields.string("romPath") ?: "",
+                gameCode = fields.string("gameCode") ?: "",
+                identity = parseIdentity(fields)
             )
         }
 
         fun parseSnapshotJson(json: String): MemorySnapshot? {
-            val status = extractJsonString(json, "status") ?: return null
-            val partyHex = extractJsonString(json, "partyHex") ?: ""
-            val enemyHex = extractJsonString(json, "enemyHex") ?: ""
+            val fields = FlatJson.parse(json) ?: return null
+            val status = fields.string("status") ?: return null
+            val partyHex = fields.string("partyHex") ?: ""
+            val enemyHex = fields.string("enemyHex") ?: ""
             val defaultPositions = intArrayOf(0, 1, 2, 3)
             return MemorySnapshot(
                 status = status,
-                pid = extractJsonLong(json, "pid")?.toInt() ?: -1,
-                gpspBase = extractJsonString(json, "gpspBase") ?: "",
-                gpspSize = extractJsonLong(json, "gpspSize") ?: 0L,
-                romPath = extractJsonString(json, "romPath") ?: "",
-                gameCode = extractJsonString(json, "gameCode") ?: "",
-                partyCount = extractJsonLong(json, "partyCount")?.toInt() ?: 0,
-                seed0 = extractJsonLong(json, "seed0")?.toInt() ?: 0,
-                seed = extractJsonLong(json, "seed") ?: 0L,
+                pid = fields.long("pid")?.toInt() ?: -1,
+                gpspBase = fields.string("gpspBase") ?: "",
+                gpspSize = fields.long("gpspSize") ?: 0L,
+                romPath = fields.string("romPath") ?: "",
+                gameCode = fields.string("gameCode") ?: "",
+                partyCount = fields.long("partyCount")?.toInt() ?: 0,
+                seed0 = fields.long("seed0")?.toInt() ?: 0,
+                seed = fields.long("seed") ?: 0L,
                 partyBytes = hexToBytes(partyHex),
                 enemyBytes = hexToBytes(enemyHex),
-                battleTypeFlags = extractJsonLong(json, "battleTypeFlags") ?: 0L,
-                battlersCount = extractJsonLong(json, "battlersCount")?.toInt() ?: 0,
-                absentBattlerFlags = extractJsonLong(json, "absentBattlerFlags")?.toInt() ?: 0,
-                battlerPartyIndexes = parseIntCsv(extractJsonString(json, "battlerPartyIndexes"), 4, IntArray(4)),
-                battlerPositions = parseIntCsv(extractJsonString(json, "battlerPositions"), 4, defaultPositions),
-                monToSwitchIntoIds = parseIntCsv(extractJsonString(json, "monToSwitchIntoIds"), 4, intArrayOf(6, 6, 6, 6)),
-                mapValid = extractJsonBoolean(json, "mapValid") ?: false,
-                mapGroup = extractJsonLong(json, "mapGroup")?.toInt() ?: -1,
-                mapNum = extractJsonLong(json, "mapNum")?.toInt() ?: -1,
-                inBattleValid = extractJsonBoolean(json, "inBattleValid") ?: false,
-                inBattle = extractJsonBoolean(json, "inBattle") ?: false,
-                repelSteps = extractJsonLong(json, "repelSteps")?.toInt() ?: 0,
-                playerX = extractJsonLong(json, "playerX")?.toInt() ?: 0,
-                playerY = extractJsonLong(json, "playerY")?.toInt() ?: 0,
-                avatarValid = extractJsonBoolean(json, "avatarValid") ?: false,
-                avatarFlags = extractJsonLong(json, "avatarFlags")?.toInt() ?: 0,
-                playerGfxId = extractJsonLong(json, "playerGfxId")?.toInt() ?: 0,
-                specialItemId = extractJsonLong(json, "specialItemId")?.toInt() ?: 0,
-                fluteByte = extractJsonLong(json, "fluteByte")?.toInt() ?: 0,
-                playerFacing = extractJsonLong(json, "playerFacing")?.toInt() ?: 0,
-                dexValid = extractJsonBoolean(json, "dexValid") ?: false,
-                dexOwned = hexToBytes(extractJsonString(json, "dexOwnedHex") ?: ""),
-                dexSeen = hexToBytes(extractJsonString(json, "dexSeenHex") ?: ""),
-                roamerActive = extractJsonBoolean(json, "roamerActive") ?: false,
-                roamerSpecies = extractJsonLong(json, "roamerSpecies")?.toInt() ?: 0,
-                roamerLevel = extractJsonLong(json, "roamerLevel")?.toInt() ?: 0,
-                roamerMapGroup = extractJsonLong(json, "roamerMapGroup")?.toInt() ?: 0,
-                roamerMapNum = extractJsonLong(json, "roamerMapNum")?.toInt() ?: 0,
-                outbreakActive = extractJsonBoolean(json, "outbreakActive") ?: false,
-                outbreakSpecies = extractJsonLong(json, "outbreakSpecies")?.toInt() ?: 0,
-                outbreakLevel = extractJsonLong(json, "outbreakLevel")?.toInt() ?: 0,
-                outbreakProb = extractJsonLong(json, "outbreakProb")?.toInt() ?: 0,
-                outbreakMapGroup = extractJsonLong(json, "outbreakMapGroup")?.toInt() ?: 0,
-                outbreakMapNum = extractJsonLong(json, "outbreakMapNum")?.toInt() ?: 0,
-                feebasSeedValid = extractJsonBoolean(json, "feebasSeedValid") ?: false,
-                feebasSeed = extractJsonLong(json, "feebasSeed")?.toInt() ?: 0,
-                identity = parseIdentity(json),
-                repelValid = extractJsonBoolean(json, "repelValid") ?: false,
-                fluteValid = extractJsonBoolean(json, "fluteValid") ?: false,
-                weather = extractJsonLong(json, "weather")?.toInt()?.takeIf { it in 0..255 },
-                playerPositionValid = extractJsonBoolean(json, "playerPositionValid") ?: false,
-                daycareStep = extractJsonLong(json, "daycareStep")?.toInt()?.takeIf { it in 0..255 }
+                battleTypeFlags = fields.long("battleTypeFlags") ?: 0L,
+                battlersCount = fields.long("battlersCount")?.toInt() ?: 0,
+                absentBattlerFlags = fields.long("absentBattlerFlags")?.toInt() ?: 0,
+                battlerPartyIndexes = parseIntCsv(fields.string("battlerPartyIndexes"), 4, IntArray(4)),
+                battlerPositions = parseIntCsv(fields.string("battlerPositions"), 4, defaultPositions),
+                monToSwitchIntoIds = parseIntCsv(fields.string("monToSwitchIntoIds"), 4, intArrayOf(6, 6, 6, 6)),
+                mapValid = fields.boolean("mapValid") ?: false,
+                mapGroup = fields.long("mapGroup")?.toInt() ?: -1,
+                mapNum = fields.long("mapNum")?.toInt() ?: -1,
+                inBattleValid = fields.boolean("inBattleValid") ?: false,
+                inBattle = fields.boolean("inBattle") ?: false,
+                repelSteps = fields.long("repelSteps")?.toInt() ?: 0,
+                playerX = fields.long("playerX")?.toInt() ?: 0,
+                playerY = fields.long("playerY")?.toInt() ?: 0,
+                avatarValid = fields.boolean("avatarValid") ?: false,
+                avatarFlags = fields.long("avatarFlags")?.toInt() ?: 0,
+                playerGfxId = fields.long("playerGfxId")?.toInt() ?: 0,
+                specialItemId = fields.long("specialItemId")?.toInt() ?: 0,
+                fluteByte = fields.long("fluteByte")?.toInt() ?: 0,
+                playerFacing = fields.long("playerFacing")?.toInt() ?: 0,
+                dexValid = fields.boolean("dexValid") ?: false,
+                dexOwned = hexToBytes(fields.string("dexOwnedHex") ?: ""),
+                dexSeen = hexToBytes(fields.string("dexSeenHex") ?: ""),
+                roamerActive = fields.boolean("roamerActive") ?: false,
+                roamerSpecies = fields.long("roamerSpecies")?.toInt() ?: 0,
+                roamerLevel = fields.long("roamerLevel")?.toInt() ?: 0,
+                roamerMapGroup = fields.long("roamerMapGroup")?.toInt() ?: 0,
+                roamerMapNum = fields.long("roamerMapNum")?.toInt() ?: 0,
+                outbreakActive = fields.boolean("outbreakActive") ?: false,
+                outbreakSpecies = fields.long("outbreakSpecies")?.toInt() ?: 0,
+                outbreakLevel = fields.long("outbreakLevel")?.toInt() ?: 0,
+                outbreakProb = fields.long("outbreakProb")?.toInt() ?: 0,
+                outbreakMapGroup = fields.long("outbreakMapGroup")?.toInt() ?: 0,
+                outbreakMapNum = fields.long("outbreakMapNum")?.toInt() ?: 0,
+                feebasSeedValid = fields.boolean("feebasSeedValid") ?: false,
+                feebasSeed = fields.long("feebasSeed")?.toInt() ?: 0,
+                identity = parseIdentity(fields),
+                repelValid = fields.boolean("repelValid") ?: false,
+                fluteValid = fields.boolean("fluteValid") ?: false,
+                weather = fields.long("weather")?.toInt()?.takeIf { it in 0..255 },
+                playerPositionValid = fields.boolean("playerPositionValid") ?: false,
+                daycareStep = fields.long("daycareStep")?.toInt()?.takeIf { it in 0..255 }
             )
         }
 
-        private fun parseIdentity(json: String): GameIdentity? {
-            val pid = extractJsonLong(json, "pid")?.toInt()?.takeIf { it > 0 } ?: return null
-            val started = extractJsonLong(json, "processStart")?.takeIf { it > 0 } ?: return null
-            val base = extractJsonString(json, "gpspBase")?.takeIf { it.isNotBlank() } ?: return null
-            val code = extractJsonString(json, "gameCode")?.takeIf { it.length == 4 } ?: return null
-            val revision = extractJsonLong(json, "romRevision")?.toInt()?.takeIf { it in 0..255 } ?: return null
-            val rom = extractJsonString(json, "romIdentity")?.takeIf { it.isNotBlank() } ?: return null
+        private fun parseIdentity(fields: FlatJson): GameIdentity? {
+            val pid = fields.long("pid")?.toInt()?.takeIf { it > 0 } ?: return null
+            val started = fields.long("processStart")?.takeIf { it > 0 } ?: return null
+            val base = fields.string("gpspBase")?.takeIf { it.isNotBlank() } ?: return null
+            val code = fields.string("gameCode")?.takeIf { it.length == 4 } ?: return null
+            val revision = fields.long("romRevision")?.toInt()?.takeIf { it in 0..255 } ?: return null
+            val rom = fields.string("romIdentity")?.takeIf { it.isNotBlank() } ?: return null
             return GameIdentity(pid, started, base, code, revision, rom)
         }
 
@@ -490,95 +488,30 @@ class MemoryReader(
             return out
         }
 
-        private fun findValueStart(json: String, key: String): Int {
-            var i = 0
-            val n = json.length
-            while (i < n) {
-                if (json[i] != '"') {
-                    i++
-                    continue
-                }
-                val strStart = i + 1
-                var j = strStart
-                var hasEscape = false
-                while (j < n) {
-                    val c = json[j]
-                    if (c == '\\') {
-                        hasEscape = true
-                        j += 2
-                    } else if (c == '"') {
-                        break
-                    } else {
-                        j++
-                    }
-                }
-                if (j >= n) return -1
+    }
+}
 
-                var afterQuote = j + 1
-                while (afterQuote < n && json[afterQuote].isWhitespace()) afterQuote++
-                if (afterQuote < n && json[afterQuote] == ':') {
-                    val matches = !hasEscape &&
-                        (j - strStart) == key.length &&
-                        json.regionMatches(strStart, key, 0, key.length)
-                    if (matches) {
-                        var pos = afterQuote + 1
-                        while (pos < n && json[pos].isWhitespace()) pos++
-                        return pos
-                    }
-                }
-                i = j + 1
+private class BoundedReader(private val reader: BufferedReader) {
+    private val buffer = CharArray(4096)
+    private var next = 0
+    private var end = 0
+
+    fun readLine(limit: Int): String? {
+        val result = StringBuilder(minOf(limit, buffer.size))
+        while (true) {
+            if (next == end) {
+                end = reader.read(buffer)
+                if (end < 0) return null
+                next = 0
             }
-            return -1
-        }
-
-        private fun extractJsonString(json: String, key: String): String? {
-            var pos = findValueStart(json, key)
-            if (pos < 0 || pos >= json.length || json[pos] != '"') return null
-            pos++
-            val sb = StringBuilder()
-            while (pos < json.length) {
-                val ch = json[pos++]
-                if (ch == '"') return sb.toString()
-                if (ch == '\\' && pos < json.length) {
-                    when (val esc = json[pos++]) {
-                        'n' -> sb.append('\n')
-                        'r' -> sb.append('\r')
-                        't' -> sb.append('\t')
-                        'u' -> {
-                            if (pos + 4 <= json.length) {
-                                val code = json.substring(pos, pos + 4).toIntOrNull(16)
-                                if (code != null) {
-                                    sb.append(code.toChar())
-                                    pos += 4
-                                }
-                            }
-                        }
-                        else -> sb.append(esc)
-                    }
-                } else {
-                    sb.append(ch)
-                }
-            }
-            return null
-        }
-
-        private fun extractJsonLong(json: String, key: String): Long? {
-            val pos = findValueStart(json, key)
-            if (pos < 0 || pos >= json.length) return null
-            var end = pos
-            if (json[end] == '-') end++
-            while (end < json.length && json[end].isDigit()) end++
-            if (end == pos) return null
-            return json.substring(pos, end).toLongOrNull()
-        }
-
-        private fun extractJsonBoolean(json: String, key: String): Boolean? {
-            val pos = findValueStart(json, key)
-            if (pos < 0 || pos >= json.length) return null
-            return when {
-                json.startsWith("true", pos) -> true
-                json.startsWith("false", pos) -> false
-                else -> null
+            val start = next
+            while (next < end && buffer[next] != '\n') next++
+            val length = next - start
+            if (result.length + length > limit) return null
+            result.append(buffer, start, length)
+            if (next < end) {
+                next++
+                return result.toString().trimEnd('\r')
             }
         }
     }

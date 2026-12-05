@@ -25,7 +25,16 @@ object Gen3BattleResolver {
     private const val OPPONENT_LEFT = 1
     private const val OPPONENT_RIGHT = 3
 
-    fun resolve(snapshot: MemorySnapshot, isJapanese: Boolean): ActiveEnemyState {
+    fun resolve(snapshot: MemorySnapshot, isJapanese: Boolean): ActiveEnemyState =
+        resolve(snapshot, isJapanese) { bytes, index, japanese ->
+            Gen3Decoder.decodePokemon(bytes, index * Gen3Decoder.MON_SIZE, japanese)
+        }
+
+    internal fun resolve(
+        snapshot: MemorySnapshot,
+        isJapanese: Boolean,
+        decodeSlot: (ByteArray, Int, Boolean) -> DecodedPokemon?
+    ): ActiveEnemyState {
         if (!snapshot.inBattleValid || !snapshot.inBattle) {
             return ActiveEnemyState(null, null, false, battleKnown = snapshot.inBattleValid)
         }
@@ -41,7 +50,7 @@ object Gen3BattleResolver {
         val resolvedRight = if (duplicate) Slot.UNKNOWN else right
 
         fun decode(index: Int?) = index?.let {
-            Gen3Decoder.decodePokemon(snapshot.enemyBytes, it * Gen3Decoder.MON_SIZE, isJapanese)
+            decodeSlot(snapshot.enemyBytes, it, isJapanese)
         }
 
         val leftMon = decode(left.partyIndex)

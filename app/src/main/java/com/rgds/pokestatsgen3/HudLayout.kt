@@ -59,7 +59,32 @@ data class OverlayUiState(
     val rngFrame: RngFrameInfo? = null,
     val enemyIsPreview: Boolean = false,
     val daycareStep: Int? = null
-)
+) {
+    internal fun hasSameVisibleContent(other: OverlayUiState?): Boolean {
+        if (other == null || brightnessMode != other.brightnessMode) return false
+        if (brightnessMode == BrightnessMode.SLEEP) return true
+        if (gameShortName != other.gameShortName || gameVersion != other.gameVersion ||
+            selectedTab != other.selectedTab || autoModeEnabled != other.autoModeEnabled ||
+            activeBrightnessMode != other.activeBrightnessMode || inBattle != other.inBattle ||
+            mapValid != other.mapValid || battleKind != other.battleKind ||
+            (enemy == null) != (other.enemy == null) || enemyCount != other.enemyCount ||
+            selectedEnemyIndex != other.selectedEnemyIndex ||
+            (anyEnemyShiny || enemy?.isShiny == true) != (other.anyEnemyShiny || other.enemy?.isShiny == true)
+        ) return false
+        if (party.indices.any { (party[it] == null) != (other.party.getOrNull(it) == null) } ||
+            party.size != other.party.size
+        ) return false
+
+        if (selectedTab == HudSessionState.MAP_TAB) return mapState == other.mapState
+        val viewingEnemy = selectedTab == HudSessionState.WILD_TAB
+        val mon = if (viewingEnemy) enemy else party.getOrNull(selectedTab - 1)
+        val previous = if (viewingEnemy) other.enemy else other.party.getOrNull(selectedTab - 1)
+        return mon == previous && showTechnicalInfo == other.showTechnicalInfo &&
+            (!showTechnicalInfo || rngFrame == other.rngFrame) &&
+            (!viewingEnemy || (enemyDexStatus == other.enemyDexStatus && enemyIsPreview == other.enemyIsPreview)) &&
+            (mon?.isEgg != true || (party == other.party && daycareStep == other.daycareStep))
+    }
+}
 
 sealed class HudAction {
     data class SelectTab(val index: Int) : HudAction()

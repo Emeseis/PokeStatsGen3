@@ -1,6 +1,8 @@
 package com.rgds.pokestatsgen3
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -59,6 +61,28 @@ class HudLayoutTest {
             mapValid = mapValid,
             mapState = mapState
         )
+    }
+
+    @Test
+    fun partyTabIgnoresMapAndOtherSlotsUntilVisibleContentChanges() {
+        val state = makeState(mapValid = true)
+        val otherParty = state.party.toMutableList().apply { this[1] = fakeMon(111) }
+        val map = ResolvedMapMethod(0, 34, "Route 119", emptyList(), null, emptyList())
+        val updated = state.copy(party = otherParty, mapState = map, daycareStep = 80)
+        assertTrue(updated.hasSameVisibleContent(state))
+
+        val changedParty = otherParty.toMutableList().apply { this[0] = fakeMon(222) }
+        assertFalse(updated.copy(party = changedParty).hasSameVisibleContent(updated))
+        assertFalse(updated.copy(party = otherParty.mapIndexed { index, mon ->
+            if (index == 1) null else mon
+        }).hasSameVisibleContent(updated))
+
+        val mapTab = updated.copy(selectedTab = HudSessionState.MAP_TAB)
+        assertFalse(mapTab.copy(mapState = map.copy(repelSteps = 8)).hasSameVisibleContent(mapTab))
+        val eggTab = updated.copy(party = otherParty.mapIndexed { index, mon ->
+            if (index == 0) mon?.copy(isEgg = true) else mon
+        })
+        assertFalse(eggTab.copy(daycareStep = 81).hasSameVisibleContent(eggTab))
     }
 
     @Test

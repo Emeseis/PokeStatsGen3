@@ -8,6 +8,9 @@ import android.view.Surface
 import android.view.SurfaceControl
 import java.io.File
 import java.lang.reflect.Method
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
 object PokeStatsHudDaemon {
@@ -15,6 +18,7 @@ object PokeStatsHudDaemon {
     private const val BOTTOM_LAYER_STACK = 0
     private const val ACTIVE_POLL_MS = 150L
     private const val IDLE_POLL_MS = 1500L
+    private const val MAX_IDLE_PROBE_MS = 5000L
     private const val DISMISSED_POLL_MS = 250L
     private const val DISMISSED_PROBE_INTERVAL_TICKS = 6
     private const val ACTIVE_PROBE_INTERVAL_TICKS = 10
@@ -22,7 +26,12 @@ object PokeStatsHudDaemon {
     const val REOPEN_SIGNAL_PATH = "/data/local/tmp/pokestatsgen3_show"
     const val DISMISSED_FLAG_PATH = "/data/local/tmp/pokestatsgen3_dismissed"
 
-    private val lock = Any()
+    private data class Tap(val x: Float, val y: Float, val isCurrent: () -> Boolean)
+
+    private val taps = ArrayBlockingQueue<Tap>(16)
+    private val cleanedUp = CountDownLatch(1)
+    private val partyDecoder = PokemonSlotCache()
+    private val enemyDecoder = PokemonSlotCache()
     private lateinit var binaryPath: String
     private lateinit var memoryReader: MemoryReader
     private lateinit var touchGrabber: TouchGrabber
@@ -34,13 +43,15 @@ object PokeStatsHudDaemon {
     private var restoreBrightnessPending = false
 
     private var sessionActive = false
-    @Volatile
     private var dismissedByUser = false
     private var dismissedProbeTicks = 0
     private var activePollTicks = 0
     private var gameIdentity: GameIdentity? = null
     private var detectedGame: Gen3GameConfig? = null
     private var unstablePolls = 0
+    private var idleProbeAtNs = 0L
+    private var idleProbeIntervalMs = IDLE_POLL_MS
+    private var systemWasPaused = false
 
     private val sessionState = HudSessionState()
     private val preferences = HudPreferences()
@@ -49,7 +60,14 @@ object PokeStatsHudDaemon {
 
     private var lastMapTable: MapEncounterTable? = null
     private var lastSnapshot: MemorySnapshot? = null
-    private var lastGameVersion: Gen3Version = Gen3Version.UNKNOWN
+    private data class MapInput(
+        val table: MapEncounterTable,
+        val method: EncounterMethod?,
+        val modifiers: EncounterModifiers
+    )
+
+    private var lastMapInput: MapInput? = null
+    private var lastResolvedMap: ResolvedMapMethod? = null
     private var cachedInitialSeed: Int? = null
     private var lastState: OverlayUiState? = null
     private var lastDrawnState: OverlayUiState? = null
@@ -101,63 +119,87 @@ object PokeStatsHudDaemon {
         touchGrabber = TouchGrabber(
             binaryPath = binaryPath,
             deviceName = TOUCH_DEVICE_NAME,
-            onTap = ::handleTap,
+            onTap = { x, y, isCurrent -> taps.offer(Tap(x, y, isCurrent)) },
             isDaemonRunning = { running }
         )
 
         clearDismissedFlag()
         runCatching { File(REOPEN_SIGNAL_PATH).delete() }
 
+        val owner = Thread.currentThread()
         Runtime.getRuntime().addShutdownHook(Thread {
             running = false
-            synchronized(lock) {
-                clearDismissedFlag()
-                hideHud(restoreBacklight = restoreBrightnessPending)
-                releaseSurface()
-                memoryReader.close()
-            }
+            owner.interrupt()
+            cleanedUp.await(2, TimeUnit.SECONDS)
         })
 
         println("PokeStatsHudDaemon started (uid=${Process.myUid()}, reader=$binaryPath)")
-
-        while (running) {
-            val active = try {
-                pollOnce()
-            } catch (t: Throwable) {
-                t.printStackTrace()
-                false
+        try {
+            while (running) {
+                val active = try {
+                    pollOnce()
+                } catch (t: Throwable) {
+                    t.printStackTrace()
+                    onGameEnded()
+                    false
+                }
+                val sleepMs = when {
+                    active -> ACTIVE_POLL_MS
+                    dismissedByUser -> DISMISSED_POLL_MS
+                    idleProbeAtNs > 0 -> minOf(
+                        IDLE_POLL_MS,
+                        TimeUnit.NANOSECONDS.toMillis(idleProbeAtNs - System.nanoTime()).coerceAtLeast(0L) + 1L
+                    )
+                    else -> IDLE_POLL_MS
+                }
+                val nextPoll = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(sleepMs)
+                while (running) {
+                    val remaining = nextPoll - System.nanoTime()
+                    if (remaining <= 0L) break
+                    val tap = taps.poll(remaining, TimeUnit.NANOSECONDS) ?: break
+                    try {
+                        handleTap(tap)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
             }
-            val sleepMs = when {
-                active -> ACTIVE_POLL_MS
-                dismissedByUser -> DISMISSED_POLL_MS
-                else -> IDLE_POLL_MS
-            }
+        } catch (_: InterruptedException) {
+            // The shutdown hook wakes the state owner so it can release its resources.
+        } finally {
+            running = false
+            Thread.interrupted()
             try {
-                Thread.sleep(sleepMs)
-            } catch (_: InterruptedException) {
-                break
+                clearDismissedFlag()
+                hideHud(restoreBacklight = restoreBrightnessPending)
+                memoryReader.close()
+            } finally {
+                cleanedUp.countDown()
             }
         }
     }
 
     private fun pollOnce(): Boolean {
         if (consumeReopenSignal()) {
-            synchronized(lock) {
-                clearDismissedState()
-                activePollTicks = 0
-            }
+            clearDismissedState()
+            activePollTicks = 0
+            resetIdleBackoff()
             println("HUD reopen requested")
         }
 
         if (isSystemPaused()) {
+            systemWasPaused = true
             activePollTicks = 0
             onSystemPaused()
             return false
         }
-
-        synchronized(lock) {
-            if (!sessionActive) restoreBacklightIfPending()
+        if (systemWasPaused) {
+            systemWasPaused = false
+            resetIdleBackoff()
         }
+
+        if (!sessionActive) restoreBacklightIfPending()
+        if (!sessionActive && !dismissedByUser && System.nanoTime() < idleProbeAtNs) return false
 
         if (dismissedByUser) {
             dismissedProbeTicks++
@@ -174,6 +216,14 @@ object PokeStatsHudDaemon {
                 onSystemPaused()
                 return false
             }
+            if (probe?.status == "NO_PROCESS") {
+                idleProbeAtNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(idleProbeIntervalMs)
+                idleProbeIntervalMs = (idleProbeIntervalMs + IDLE_POLL_MS).coerceAtMost(MAX_IDLE_PROBE_MS)
+                resetGameDetection()
+                onGameEnded(clearDismissed = true)
+                return false
+            }
+            resetIdleBackoff()
             val identity = probe?.identity
             val layout = identity?.let(Gen3Games::findConfirmedLayout)
             if (probe?.isReady != true || identity == null || layout == null) {
@@ -204,12 +254,9 @@ object PokeStatsHudDaemon {
         }
         activePollTicks++
         val activeSnapshot = snapshot
-        val decodedParty = if (activeSnapshot.partyCount in 1..Gen3Decoder.PARTY_SIZE) {
-            Gen3Decoder.decodeParty(activeSnapshot.partyBytes, activeSnapshot.partyCount, activeGame.isJapanese)
-        } else {
-            List(Gen3Decoder.PARTY_SIZE) { null }
-        }
-        val decodedEnemyState = Gen3BattleResolver.resolve(activeSnapshot, activeGame.isJapanese)
+        val partyCount = activeSnapshot.partyCount.takeIf { it in 1..Gen3Decoder.PARTY_SIZE } ?: 0
+        val decodedParty = partyDecoder.decodeParty(activeSnapshot.partyBytes, partyCount, activeGame.isJapanese)
+        val decodedEnemyState = Gen3BattleResolver.resolve(activeSnapshot, activeGame.isJapanese, enemyDecoder::decode)
         val mapTable = if (activeSnapshot.mapValid) {
             Gen3EncounterDatabase.getMap(activeGame.version, activeSnapshot.mapGroup, activeSnapshot.mapNum)
         } else {
@@ -217,71 +264,96 @@ object PokeStatsHudDaemon {
         }
         val activity = OverworldActivity.fromSnapshot(activeSnapshot, activeGame.version)
 
-        synchronized(lock) {
-            if (dismissedByUser || !running) {
-                return false
-            }
-            val stateSnapshot = sessionState.update(
-                decodedParty = decodedParty,
-                decodedEnemyState = decodedEnemyState,
-                mapValid = activeSnapshot.mapValid,
-                mapGroup = activeSnapshot.mapGroup,
-                mapNum = activeSnapshot.mapNum,
-                mapTable = mapTable,
-                activity = activity
-            )
-            sessionActive = true
-            lastMapTable = mapTable
-            lastSnapshot = activeSnapshot
-            lastGameVersion = activeGame.version
-            updateCachedInitialSeed(activeGame.version, activeSnapshot)
-            val modifiers = EncounterModifiers.fromSession(
-                version = activeGame.version,
-                party = stateSnapshot.party,
-                repelMode = stateSnapshot.repelMode,
-                repelSteps = activeSnapshot.repelSteps.takeIf { activeSnapshot.repelValid } ?: 0,
-                fluteByte = activeSnapshot.fluteByte.takeIf { activeSnapshot.fluteValid } ?: 0,
-                snapshot = activeSnapshot
-            )
-            val resolvedMap = Gen3EncounterResolver.resolve(mapTable, stateSnapshot.selectedEncounterMethod, modifiers)
-            val enemy = stateSnapshot.enemy
-            val enemyDexStatus = if (enemy != null && !enemy.isEgg && activeSnapshot.dexValid) {
-                Gen3Pokedex.getStatus(enemy.speciesId, true, activeSnapshot.dexOwned, activeSnapshot.dexSeen)
-            } else {
-                DexStatus.UNKNOWN
-            }
-            val uiState = OverlayUiState(
-                gameShortName = activeGame.shortName,
-                selectedTab = stateSnapshot.selectedTab,
-                party = stateSnapshot.party,
-                enemy = enemy,
-                autoModeEnabled = stateSnapshot.autoModeEnabled,
-                brightnessMode = brightnessMode,
-                activeBrightnessMode = activeBrightnessMode,
-                gameVersion = activeGame.version,
-                enemyCount = stateSnapshot.enemies.size,
-                selectedEnemyIndex = stateSnapshot.selectedEnemyIndex,
-                anyEnemyShiny = stateSnapshot.enemies.any { it.isShiny },
-                inBattle = stateSnapshot.inBattle,
-                mapValid = stateSnapshot.mapValid,
-                mapState = resolvedMap,
-                battleKind = stateSnapshot.battleKind,
-                enemyDexStatus = enemyDexStatus,
-                showTechnicalInfo = stateSnapshot.showTechnicalInfo,
-                enemyIsPreview = stateSnapshot.enemyIsPreview,
-                daycareStep = activeSnapshot.daycareStep,
-                rngFrame = resolveUiRngFrame(
-                    showTechnicalInfo = stateSnapshot.showTechnicalInfo,
-                    selectedTab = stateSnapshot.selectedTab,
-                    version = activeGame.version,
-                    snapshot = activeSnapshot
-                )
-            )
-            lastState = uiState
-            showAndRenderHud(uiState)
-            syncVisibleBacklight()
+        if (!running) return false
+        val stateSnapshot = sessionState.update(
+            decodedParty = decodedParty,
+            decodedEnemyState = decodedEnemyState,
+            mapValid = activeSnapshot.mapValid,
+            mapGroup = activeSnapshot.mapGroup,
+            mapNum = activeSnapshot.mapNum,
+            mapTable = mapTable,
+            activity = activity
+        )
+        sessionActive = true
+        lastMapTable = mapTable
+        val previous = lastSnapshot
+        lastSnapshot = if (previous != null &&
+            activeSnapshot.dexOwned.contentEquals(previous.dexOwned) &&
+            activeSnapshot.dexSeen.contentEquals(previous.dexSeen)
+        ) {
+            activeSnapshot.copy(dexOwned = previous.dexOwned, dexSeen = previous.dexSeen)
+        } else {
+            activeSnapshot
         }
+        updateCachedInitialSeed(activeGame.version, activeSnapshot)
+        renderCurrentState(stateSnapshot.party)
+        syncVisibleBacklight()
         return true
+    }
+
+    private fun resetIdleBackoff() {
+        idleProbeAtNs = 0L
+        idleProbeIntervalMs = IDLE_POLL_MS
+    }
+
+    private fun renderCurrentState(party: List<DecodedPokemon?>) {
+        val game = detectedGame ?: return
+        val snap = lastSnapshot ?: return
+        val enemy = sessionState.currentEnemy
+        val selectedTab = sessionState.selectedTab
+        val enemyDexStatus = if (selectedTab == HudSessionState.WILD_TAB && enemy != null &&
+            !enemy.isEgg && snap.dexValid
+        ) {
+            Gen3Pokedex.getStatus(enemy.speciesId, true, snap.dexOwned, snap.dexSeen)
+        } else {
+            DexStatus.UNKNOWN
+        }
+        val uiState = OverlayUiState(
+            gameShortName = game.shortName,
+            selectedTab = selectedTab,
+            party = party,
+            enemy = enemy,
+            autoModeEnabled = sessionState.autoModeEnabled,
+            brightnessMode = brightnessMode,
+            activeBrightnessMode = activeBrightnessMode,
+            gameVersion = game.version,
+            enemyCount = sessionState.currentEnemies.size,
+            selectedEnemyIndex = sessionState.selectedEnemyIndex,
+            anyEnemyShiny = sessionState.currentEnemies.any { it.isShiny },
+            inBattle = sessionState.inBattle,
+            mapValid = sessionState.currentMapValid,
+            mapState = if (selectedTab == HudSessionState.MAP_TAB && brightnessMode != BrightnessMode.SLEEP) {
+                resolveVisibleMap(game.version, party, snap)
+            } else null,
+            battleKind = sessionState.lastBattleKind,
+            enemyDexStatus = enemyDexStatus,
+            showTechnicalInfo = sessionState.showTechnicalInfo,
+            enemyIsPreview = sessionState.currentEnemyIsPreview,
+            daycareStep = snap.daycareStep,
+            rngFrame = resolveUiRngFrame(sessionState.showTechnicalInfo, selectedTab, game.version, snap)
+        )
+        lastState = uiState
+        showAndRenderHud(uiState)
+    }
+
+    private fun resolveVisibleMap(
+        version: Gen3Version,
+        party: List<DecodedPokemon?>,
+        snap: MemorySnapshot
+    ): ResolvedMapMethod? {
+        val table = lastMapTable ?: return null
+        val modifiers = EncounterModifiers.fromSession(
+            version, party, sessionState.repelMode,
+            snap.repelSteps.takeIf { snap.repelValid } ?: 0,
+            snap.fluteByte.takeIf { snap.fluteValid } ?: 0,
+            snap
+        )
+        val input = MapInput(table, sessionState.selectedEncounterMethod, modifiers)
+        if (input != lastMapInput) {
+            lastResolvedMap = Gen3EncounterResolver.resolve(input.table, input.method, input.modifiers)
+            lastMapInput = input
+        }
+        return lastResolvedMap
     }
 
     private fun resetGameDetection() {
@@ -309,36 +381,31 @@ object PokeStatsHudDaemon {
     }
 
     private fun onSystemPaused() {
-        synchronized(lock) {
-            if (!sessionActive && !hudVisible) return
-            sessionActive = false
-            lastState = null
-            hideHud(restoreBacklight = getProp("sys.screen.state", "on") == "on" &&
-                getProp("sys.gammaos.nano.screen_off", "0") != "1")
-        }
+        systemWasPaused = true
+        if (!sessionActive && !hudVisible) return
+        sessionActive = false
+        lastState = null
+        hideHud(restoreBacklight = getProp("sys.screen.state", "on") == "on" &&
+            getProp("sys.gammaos.nano.screen_off", "0") != "1")
     }
 
     private fun onGameEnded(clearDismissed: Boolean = false) {
-        synchronized(lock) {
-            if (clearDismissed) {
-                clearDismissedState()
-            }
-            onGameEndedLocked()
-        }
-    }
-
-    private fun onGameEndedLocked() {
-        val shouldRestore = restoreBrightnessPending
+        val hadDismissedSession = dismissedByUser
+        if (clearDismissed) clearDismissedState()
+        if (!hadDismissedSession && !sessionActive && lastSnapshot == null && !hudVisible && !restoreBrightnessPending) return
         sessionActive = false
         lastMapTable = null
         lastSnapshot = null
-        lastGameVersion = Gen3Version.UNKNOWN
+        lastMapInput = null
+        lastResolvedMap = null
+        partyDecoder.clear()
+        enemyDecoder.clear()
         cachedInitialSeed = null
         lastState = null
         activePollTicks = 0
         sessionState.resetForNewGame(preservePreferences = true)
         brightnessMode = activeBrightnessMode
-        hideHud(restoreBacklight = shouldRestore)
+        hideHud(restoreBacklight = restoreBrightnessPending)
     }
 
     private fun clearDismissedState() {
@@ -392,7 +459,7 @@ object PokeStatsHudDaemon {
         val surface = ensureSurface() ?: return
         val sc = surfaceControl ?: return
 
-        if (!hudVisible || state != lastDrawnState) {
+        if (!hudVisible || !state.hasSameVisibleContent(lastDrawnState)) {
             try {
                 val canvas = surface.lockCanvas(null)
                 try {
@@ -455,101 +522,65 @@ object PokeStatsHudDaemon {
         restoreBrightnessPending = brightnessMode != BrightnessMode.SYNC
     }
 
-    private fun handleTap(x: Float, y: Float, isCurrent: () -> Boolean) {
-        synchronized(lock) {
-            if (!hudVisible || !isCurrent()) return
-            val state = lastState ?: return
-            val action = HudCanvasRenderer.hitTest(x, y, state) ?: return
-            println("TAP $x $y -> $action")
-            when (action) {
-                is HudAction.SelectTab -> sessionState.selectTab(action.index)
-                is HudAction.SelectEncounterMethod -> sessionState.selectEncounterMethod(action.method)
-                HudAction.CycleRepelMode -> {
-                    sessionState.cycleRepelMode()
-                    preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
-                }
-                HudAction.ToggleTechnicalInfo -> sessionState.toggleTechnicalInfo()
-                HudAction.ToggleAutoMode -> {
-                    sessionState.toggleAutoMode()
-                    preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
-                }
-                HudAction.CycleBrightness -> {
-                    activeBrightnessMode = if (activeBrightnessMode == BrightnessMode.SYNC) {
-                        BrightnessMode.DIM
-                    } else {
-                        BrightnessMode.SYNC
-                    }
-                    brightnessMode = activeBrightnessMode
-                    syncVisibleBacklight()
-                    preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
-                }
-                HudAction.Sleep -> {
-                    brightnessMode = BrightnessMode.SLEEP
-                    syncVisibleBacklight()
-                }
-                HudAction.Wake -> {
-                    brightnessMode = activeBrightnessMode
-                    syncVisibleBacklight()
-                }
-                HudAction.Close -> {
-                    dismissedByUser = true
-                    dismissedProbeTicks = 0
-                    activePollTicks = 0
-                    writeDismissedFlag()
-                    sessionActive = false
-                    lastMapTable = null
-                    lastSnapshot = null
-                    lastGameVersion = Gen3Version.UNKNOWN
-                    cachedInitialSeed = null
-                    lastState = null
-                    brightnessMode = activeBrightnessMode
-                    hideHud(restoreBacklight = true)
-                    println("HUD dismissed by user")
-                    return
-                }
-            }
-            val snap = lastSnapshot
-            val modifiers = EncounterModifiers.fromSession(
-                version = lastGameVersion,
-                party = state.party,
-                repelMode = sessionState.repelMode,
-                repelSteps = snap?.takeIf { it.repelValid }?.repelSteps ?: 0,
-                fluteByte = snap?.takeIf { it.fluteValid }?.fluteByte ?: 0,
-                snapshot = snap
-            )
-            val updatedMapState = Gen3EncounterResolver.resolve(lastMapTable, sessionState.selectedEncounterMethod, modifiers)
-            val enemy = sessionState.currentEnemy
-            val enemyDexStatus = if (enemy != null && !enemy.isEgg && snap?.dexValid == true) {
-                Gen3Pokedex.getStatus(enemy.speciesId, true, snap.dexOwned, snap.dexSeen)
-            } else {
-                DexStatus.UNKNOWN
-            }
-            val updated = state.copy(
-                selectedTab = sessionState.selectedTab,
-                enemy = enemy,
-                autoModeEnabled = sessionState.autoModeEnabled,
-                brightnessMode = brightnessMode,
-                activeBrightnessMode = activeBrightnessMode,
-                enemyCount = sessionState.currentEnemies.size,
-                selectedEnemyIndex = sessionState.selectedEnemyIndex,
-                anyEnemyShiny = sessionState.currentEnemies.any { it.isShiny },
-                inBattle = sessionState.inBattle,
-                mapValid = sessionState.currentMapValid,
-                mapState = updatedMapState,
-                battleKind = sessionState.lastBattleKind,
-                enemyDexStatus = enemyDexStatus,
-                showTechnicalInfo = sessionState.showTechnicalInfo,
-                enemyIsPreview = sessionState.currentEnemyIsPreview,
-                rngFrame = resolveUiRngFrame(
-                    showTechnicalInfo = sessionState.showTechnicalInfo,
-                    selectedTab = sessionState.selectedTab,
-                    version = lastGameVersion,
-                    snapshot = snap
-                )
-            )
-            lastState = updated
-            showAndRenderHud(updated)
+    private fun handleTap(tap: Tap) {
+        if (!hudVisible || !tap.isCurrent()) return
+        if (isSystemPaused()) {
+            onSystemPaused()
+            return
         }
+        val (x, y) = tap
+        val state = lastState ?: return
+        val action = HudCanvasRenderer.hitTest(x, y, state) ?: return
+        println("TAP $x $y -> $action")
+        when (action) {
+            is HudAction.SelectTab -> sessionState.selectTab(action.index)
+            is HudAction.SelectEncounterMethod -> sessionState.selectEncounterMethod(action.method)
+            HudAction.CycleRepelMode -> {
+                sessionState.cycleRepelMode()
+                preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
+            }
+            HudAction.ToggleTechnicalInfo -> sessionState.toggleTechnicalInfo()
+            HudAction.ToggleAutoMode -> {
+                sessionState.toggleAutoMode()
+                preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
+            }
+            HudAction.CycleBrightness -> {
+                activeBrightnessMode = if (activeBrightnessMode == BrightnessMode.SYNC) {
+                    BrightnessMode.DIM
+                } else {
+                    BrightnessMode.SYNC
+                }
+                brightnessMode = activeBrightnessMode
+                syncVisibleBacklight()
+                preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
+            }
+            HudAction.Sleep -> {
+                brightnessMode = BrightnessMode.SLEEP
+                syncVisibleBacklight()
+            }
+            HudAction.Wake -> {
+                brightnessMode = activeBrightnessMode
+                syncVisibleBacklight()
+            }
+            HudAction.Close -> {
+                dismissedByUser = true
+                dismissedProbeTicks = 0
+                activePollTicks = 0
+                writeDismissedFlag()
+                sessionActive = false
+                lastMapTable = null
+                lastSnapshot = null
+                lastMapInput = null
+                lastResolvedMap = null
+                cachedInitialSeed = null
+                lastState = null
+                brightnessMode = activeBrightnessMode
+                hideHud(restoreBacklight = true)
+                println("HUD dismissed by user")
+                return
+            }
+        }
+        renderCurrentState(state.party)
     }
 
     private fun updateCachedInitialSeed(version: Gen3Version, snapshot: MemorySnapshot) {

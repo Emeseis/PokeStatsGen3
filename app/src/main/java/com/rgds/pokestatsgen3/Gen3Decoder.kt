@@ -343,3 +343,46 @@ object Gen3Decoder {
         }
     }
 }
+/** Single-session cache for the six slots; snapshot byte arrays are immutable after parsing. */
+internal class PokemonSlotCache {
+    private class Slot(val bytes: ByteArray, val japanese: Boolean, val mon: DecodedPokemon?)
+
+    private val slots = arrayOfNulls<Slot>(Gen3Decoder.PARTY_SIZE)
+    private var lastPartyBytes: ByteArray? = null
+    private var lastPartyCount = -1
+    private var lastPartyLanguage = false
+    private var lastParty: List<DecodedPokemon?> = emptyList()
+
+    fun decodeParty(bytes: ByteArray, count: Int, japanese: Boolean): List<DecodedPokemon?> {
+        if (count == lastPartyCount && japanese == lastPartyLanguage &&
+            lastPartyBytes?.contentEquals(bytes) == true
+        ) return lastParty
+
+        lastPartyBytes = bytes
+        lastPartyCount = count
+        lastPartyLanguage = japanese
+        lastParty = List(Gen3Decoder.PARTY_SIZE) { if (it < count) decode(bytes, it, japanese) else null }
+        return lastParty
+    }
+
+    fun decode(bytes: ByteArray, index: Int, japanese: Boolean): DecodedPokemon? {
+        val size = Gen3Decoder.MON_SIZE
+        val offset = index * size
+        if (index !in slots.indices || offset > bytes.size - size) return null
+        val recent = slots[index]
+        if (recent != null && recent.japanese == japanese) {
+            var i = 0
+            while (i < size && recent.bytes[i] == bytes[offset + i]) i++
+            if (i == size) return recent.mon
+        }
+        val mon = Gen3Decoder.decodePokemon(bytes, offset, japanese)
+        slots[index] = Slot(bytes.copyOfRange(offset, offset + size), japanese, mon)
+        return mon
+    }
+
+    fun clear() {
+        slots.fill(null)
+        lastPartyBytes = null
+        lastParty = emptyList()
+    }
+}
