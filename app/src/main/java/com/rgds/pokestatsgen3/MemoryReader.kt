@@ -82,7 +82,8 @@ data class MemorySnapshot(
     val feebasSeed: Int = 0,
     val identity: GameIdentity? = null,
     val repelValid: Boolean = false,
-    val fluteValid: Boolean = false
+    val fluteValid: Boolean = false,
+    val weather: Int? = null
 ) {
     val isOk: Boolean
         get() = status == "OK" &&
@@ -140,7 +141,8 @@ data class MemorySnapshot(
             outbreakMapNum == other.outbreakMapNum &&
             feebasSeedValid == other.feebasSeedValid &&
             feebasSeed == other.feebasSeed &&
-            identity == other.identity && repelValid == other.repelValid && fluteValid == other.fluteValid
+            identity == other.identity && repelValid == other.repelValid && fluteValid == other.fluteValid &&
+            weather == other.weather
     }
 
     override fun hashCode(): Int {
@@ -194,6 +196,7 @@ data class MemorySnapshot(
         result = 31 * result + (identity?.hashCode() ?: 0)
         result = 31 * result + repelValid.hashCode()
         result = 31 * result + fluteValid.hashCode()
+        result = 31 * result + (weather ?: -1)
         return result
     }
 }
@@ -442,7 +445,8 @@ class MemoryReader(
                 feebasSeed = extractJsonLong(json, "feebasSeed")?.toInt() ?: 0,
                 identity = parseIdentity(json),
                 repelValid = extractJsonBoolean(json, "repelValid") ?: false,
-                fluteValid = extractJsonBoolean(json, "fluteValid") ?: false
+                fluteValid = extractJsonBoolean(json, "fluteValid") ?: false,
+                weather = extractJsonLong(json, "weather")?.toInt()?.takeIf { it in 0..255 }
             )
         }
 

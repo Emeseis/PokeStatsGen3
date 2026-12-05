@@ -372,4 +372,25 @@ class Gen3Phase5FeaturesTest {
         assertEquals("Latios", resLv41.blockedEntries.first().speciesName)
         assertEquals(40, resLv41.maxUnlockLevel)
     }
+    @Test
+    fun appliesRoamerRepelAndSwarmFallbackBeforeNormalizingThePool() {
+        val table = MapEncounterTable(0, 17, "Route 102", mapOf(
+            EncounterMethod.WALK to listOf(RawEncounterSlot(288, 20, 20, 100))
+        ))
+        val mods = EncounterModifiers(
+            version = Gen3Version.EMERALD, repelMode = RepelMode.PREVIEW, repelLevel = 10
+        )
+        val failedSwarm = Gen3EncounterResolver.resolve(table, EncounterMethod.WALK, mods.copy(
+            swarmHere = SwarmInfo(298, 5, 50)
+        ))!!
+        assertEquals(100.0, failedSwarm.effectivePassRatePercent, 1e-6)
+        assertEquals(288, failedSwarm.entries.single().speciesId)
+        val roamer = RoamerAlert(408, "Latios", 5)
+        val failedRoamer = Gen3EncounterResolver.resolve(table, EncounterMethod.WALK, mods.copy(roamerHere = roamer))!!
+        assertEquals(75.0, failedRoamer.effectivePassRatePercent, 1e-6)
+        val allowedRoamer = Gen3EncounterResolver.resolve(table, EncounterMethod.WALK, mods.copy(
+            roamerHere = roamer.copy(level = 40)
+        ))!!
+        assertEquals(25.0, allowedRoamer.entries.single { it.speciesId == 408 }.effectivePercent, 1e-6)
+    }
 }

@@ -692,10 +692,11 @@ object HudCanvasRenderer {
             }
         }
 
-        drawText(canvas, rightText, 616f, totalBaseY, rightColor, 11f, monoBoldTypeface, Paint.Align.RIGHT)
+        val displayedRight = if (mapState.oddsEstimated) "~ $rightText" else rightText
+        drawText(canvas, displayedRight, 616f, totalBaseY, rightColor, 11f, monoBoldTypeface, Paint.Align.RIGHT)
         textPaint.typeface = monoBoldTypeface
         textPaint.textSize = 11f
-        val rightWidth = textPaint.measureText(rightText)
+        val rightWidth = textPaint.measureText(displayedRight)
         val maxLeftWidth = (616f - rightWidth - 14f) - 24f
         var leftSize = 11f
         textPaint.typeface = sansTypeface

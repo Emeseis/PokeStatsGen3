@@ -118,6 +118,7 @@ typedef struct {
     uint16_t repel_steps;
     bool repel_valid;
     bool flute_valid;
+    int weather;
     int16_t player_x;
     int16_t player_y;
     bool avatar_valid;
@@ -660,6 +661,7 @@ static void read_overworld_state(const ReaderCtx *ctx,
                                  const OverworldQuery *q,
                                  OverworldState *out) {
     memset(out, 0, sizeof(*out));
+    out->weather = -1;
 
     if (q->in_battle_addr != 0) {
         uint8_t b = 0;
@@ -733,6 +735,11 @@ static void read_overworld_state(const ReaderCtx *ctx,
                 out->player_x = (int16_t)read_le16(loc_buf + 0);
                 out->player_y = (int16_t)read_le16(loc_buf + 2);
             }
+        }
+        // Read the current SaveBlock1 weather for Emerald's Sand Veil modifier.
+        uint8_t weather;
+        if (q->repel_var_offset == 0x13DEU && read_gba_mem(ctx, sb1_base + 0x2EU, &weather, 1)) {
+            out->weather = weather;
         }
         if (q->repel_var_offset != 0) {
             uint8_t repel_buf[2] = {0};
@@ -1191,8 +1198,8 @@ static int print_snapshot_json(ReaderCtx *ctx,
            (unsigned)ow.player_facing,
            (unsigned)ow.special_item_id,
            (unsigned)ow.flute_byte);
-    printf(",\"repelValid\":%s,\"fluteValid\":%s",
-           ow.repel_valid ? "true" : "false", ow.flute_valid ? "true" : "false");
+    printf(",\"repelValid\":%s,\"fluteValid\":%s,\"weather\":%d",
+           ow.repel_valid ? "true" : "false", ow.flute_valid ? "true" : "false", ow.weather);
     printf(",\"dexValid\":%s,\"dexOwnedHex\":\"", ow.dex_valid ? "true" : "false");
     if (ow.dex_valid) print_hex(stdout, ow.dex_owned, sizeof(ow.dex_owned));
     printf("\",\"dexSeenHex\":\"");

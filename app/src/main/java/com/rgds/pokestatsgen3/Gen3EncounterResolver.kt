@@ -64,12 +64,13 @@ data class EncounterModifiers(
     val roamerHere: RoamerAlert? = null,
     val swarmHere: SwarmInfo? = null,
     val feebasRadar: FeebasRadarState? = null,
-    val activeRoamer: RoamerAlert? = roamerHere
+    val activeRoamer: RoamerAlert? = roamerHere,
+    val sandstorm: Boolean = false
 ) {
     val isRepelActive: Boolean
-        get() = repelLevel != null && when (repelMode) {
+        get() = when (repelMode) {
             RepelMode.AUTO -> repelSteps > 0
-            RepelMode.PREVIEW -> true
+            RepelMode.PREVIEW -> repelLevel != null
             RepelMode.OFF -> false
         }
 
@@ -166,7 +167,8 @@ data class EncounterModifiers(
                 roamerHere = roamerHere,
                 swarmHere = swarmHere,
                 feebasRadar = feebasRadar,
-                activeRoamer = activeRoamer
+                activeRoamer = activeRoamer,
+                sandstorm = version == Gen3Version.EMERALD && snapshot?.weather == 8
             )
         }
     }
@@ -214,7 +216,8 @@ data class ResolvedMapMethod(
     val feebasRadar: FeebasRadarState? = null,
     val swarmActive: Boolean = false,
     val blockedEntries: List<ResolvedEncounterEntry> = emptyList(),
-    val maxUnlockLevel: Int? = null
+    val maxUnlockLevel: Int? = null,
+    val oddsEstimated: Boolean = false
 )
 
 /**
@@ -290,37 +293,32 @@ object Gen3EncounterResolver {
         val baseSlotProbs = computeSlotProbabilities(rawSlots, totalWeight, method, modifiers.leadAbility)
         val workingProbs = ArrayList<Double>(rawSlots.size + 1)
 
-        var scaleExisting = 1.0
-        if (swarmInfo != null) {
-            val pSwarm = (swarmInfo.probability.coerceIn(1, 100)) / 100.0
-            scaleExisting *= (1.0 - pSwarm)
-        }
-        if (feebasTileHit) {
-            scaleExisting *= 0.5
-        }
+        val repelApplied = repelApplicable && modifiers.isRepelActive
+        val repelLv = modifiers.repelLevel
+        fun passesRepel(level: Int) = !repelApplied || (repelLv != null && level >= repelLv)
 
+        val roamer = modifiers.roamerHere?.takeIf { method == EncounterMethod.WALK || method == EncounterMethod.SURF }
+        val roamerRoll = if (roamer != null) 0.25 else 0.0
+        val swarmMass = if (swarmInfo != null && passesRepel(swarmInfo.level)) {
+            (1.0 - roamerRoll) * swarmInfo.probability.coerceIn(0, 100) / 100.0
+        } else {
+            0.0
+        }
+        val feebasMass = if (feebasTileHit) 0.5 else 0.0
+        val normalMass = 1.0 - roamerRoll - swarmMass - feebasMass
         for (i in rawSlots.indices) {
             workingSlots.add(rawSlots[i])
-            workingProbs.add(baseSlotProbs[i] * scaleExisting)
-        }
-
-        if (swarmInfo != null) {
-            val pSwarm = (swarmInfo.probability.coerceIn(1, 100)) / 100.0
-            val swarmScale = if (feebasTileHit) 0.5 else 1.0
-            workingSlots.add(RawEncounterSlot(swarmInfo.speciesId, swarmInfo.level, swarmInfo.level, 0))
-            workingProbs.add(pSwarm * swarmScale)
+            workingProbs.add(baseSlotProbs[i] * normalMass)
         }
         if (feebasTileHit) {
             workingSlots.add(RawEncounterSlot(SPECIES_FEEBAS, 20, 25, 0))
-            workingProbs.add(0.5)
+            workingProbs.add(feebasMass)
         }
 
         val forceMaxLevel = modifiers.leadAbility == OverworldAbility.HUSTLE ||
             modifiers.leadAbility == OverworldAbility.PRESSURE ||
             modifiers.leadAbility == OverworldAbility.VITAL_SPIRIT
 
-        val repelApplied = repelApplicable && modifiers.isRepelActive
-        val repelLv = modifiers.repelLevel
         val intimidateActive = repelApplicable &&
             (modifiers.leadAbility == OverworldAbility.INTIMIDATE || modifiers.leadAbility == OverworldAbility.KEEN_EYE) &&
             (modifiers.leadLevel != null && modifiers.leadLevel > 5)
@@ -349,11 +347,11 @@ object Gen3EncounterResolver {
                 if (lvProb <= 0.0) continue
 
                 val surviveProb = when {
-                    repelApplied && repelLv != null && lv < repelLv -> 0.0
+                    !passesRepel(lv) -> 0.0
                     intimidateActive && lv <= leadLv - 5 -> 0.5
                     else -> 1.0
                 }
-                if (surviveProb <= 0.0) continue
+                if (surviveProb <= 0.0 || slotProb <= 0.0) continue
 
                 val mass = slotProb * lvProb * surviveProb
                 totalSurvivingMass += mass
@@ -364,44 +362,42 @@ object Gen3EncounterResolver {
             }
         }
 
-        val roamer = modifiers.roamerHere
-        val roamerCanSpawn = roamer != null && (method == EncounterMethod.WALK || method == EncounterMethod.SURF)
-        val roamerSurvivesRepel = roamerCanSpawn && (!repelApplied || repelLv == null || roamer.level >= repelLv)
-        val roamerOnlyViaRepel = repelApplied && totalSurvivingMass <= 1e-9 && roamerSurvivesRepel
+        fun addSpecial(species: Int, level: Int, mass: Double, baseMass: Double) {
+            val unrep = unrepelledBySpecies.getOrPut(species) { SpeciesUnrepelledStats(level, level) }
+            unrep.minLevel = minOf(level, unrep.minLevel)
+            unrep.maxLevel = maxOf(level, unrep.maxLevel)
+            unrep.prob += baseMass
+            if (mass <= 0.0) return
 
-        val effectivePassRate = if (roamerOnlyViaRepel) 25.0 else (totalSurvivingMass * 100.0).coerceIn(0.0, 100.0)
-        val allBlocked = repelApplied && totalSurvivingMass <= 1e-9 && !roamerSurvivesRepel
+            val acc = accBySpecies.getOrPut(species) { SpeciesAccumulator(level, level) }
+            acc.mass += mass
+            acc.minLevel = minOf(level, acc.minLevel)
+            acc.maxLevel = maxOf(level, acc.maxLevel)
+            totalSurvivingMass += mass
+        }
+
+        if (swarmInfo != null) {
+            addSpecial(swarmInfo.speciesId, swarmInfo.level, swarmMass, swarmInfo.probability / 100.0)
+        }
+        val roamerMass = if (roamer != null && passesRepel(roamer.level)) roamerRoll else 0.0
+        val roamerOnlyViaRepel = repelApplied && totalSurvivingMass <= 1e-9 && roamerMass > 0.0
+        if (roamer != null) addSpecial(roamer.speciesId, roamer.level, roamerMass, roamerRoll)
+
+        val effectivePassRate = (totalSurvivingMass * 100.0).coerceIn(0.0, 100.0)
+        val allBlocked = repelApplied && totalSurvivingMass <= 1e-9
         val baseSpeciesIds = LinkedHashSet<Int>(basePercentBySpecies.keys).apply {
             if (swarmInfo != null) add(swarmInfo.speciesId)
+            if (feebasTileHit) add(SPECIES_FEEBAS)
         }
         val dexTotalCount = baseSpeciesIds.size
-        val blockedCount = (dexTotalCount - accBySpecies.size).coerceAtLeast(0)
 
         val entries = when {
-            roamerOnlyViaRepel -> {
-                val types = Gen3TypeChart.getTypes(roamer.speciesId)
-                val dexStatus = Gen3Pokedex.getStatus(roamer.speciesId, modifiers.dexValid, modifiers.dexOwned, modifiers.dexSeen)
-                listOf(
-                    ResolvedEncounterEntry(
-                        speciesId = roamer.speciesId,
-                        speciesName = roamer.speciesName,
-                        primaryType = types?.first,
-                        secondaryType = types?.second,
-                        minLevel = roamer.level,
-                        maxLevel = roamer.level,
-                        evYield = SpeciesTable.getEvYield(roamer.speciesId),
-                        basePercent = 25.0,
-                        effectivePercent = 100.0,
-                        deltaSign = 1,
-                        dexStatus = dexStatus
-                    )
-                )
-            }
             totalSurvivingMass > 1e-9 -> {
                 accBySpecies.entries.mapNotNull { (speciesId, acc) ->
                     if (acc.mass <= 1e-9) return@mapNotNull null
                     val effPct = (acc.mass / totalSurvivingMass) * 100.0
-                    val basePct = basePercentBySpecies[speciesId] ?: 0.0
+                    val basePct = basePercentBySpecies[speciesId]
+                        ?: if (speciesId == roamer?.speciesId) roamerRoll * 100.0 else 0.0
                     val delta = when {
                         effPct > basePct + 0.05 -> 1
                         effPct < basePct - 0.05 -> -1
@@ -454,28 +450,6 @@ object Gen3EncounterResolver {
                     )
                 }
             }
-            if (roamerCanSpawn && !roamerSurvivesRepel && roamer != null &&
-                blockedList.none { it.speciesId == roamer.speciesId }
-            ) {
-                val types = Gen3TypeChart.getTypes(roamer.speciesId)
-                val dexStatus = Gen3Pokedex.getStatus(roamer.speciesId, modifiers.dexValid, modifiers.dexOwned, modifiers.dexSeen)
-                blockedList.add(
-                    ResolvedEncounterEntry(
-                        speciesId = roamer.speciesId,
-                        speciesName = roamer.speciesName,
-                        primaryType = types?.first,
-                        secondaryType = types?.second,
-                        minLevel = roamer.level,
-                        maxLevel = roamer.level,
-                        evYield = SpeciesTable.getEvYield(roamer.speciesId),
-                        basePercent = 25.0,
-                        effectivePercent = 0.0,
-                        deltaSign = -1,
-                        dexStatus = dexStatus,
-                        blockedByRepel = true
-                    )
-                )
-            }
             blockedList.sortedWith(
                 compareByDescending<ResolvedEncounterEntry> { it.maxLevel }
                     .thenByDescending { it.basePercent }
@@ -484,6 +458,7 @@ object Gen3EncounterResolver {
         } else {
             emptyList()
         }
+        val blockedCount = blockedEntries.size
         val maxUnlockLevel = blockedEntries.maxOfOrNull { it.maxLevel }
 
         val caughtCount = if (modifiers.dexValid) {
@@ -493,8 +468,8 @@ object Gen3EncounterResolver {
         } else {
             0
         }
-        val sandstormMap = isSandstormMap(modifiers.version, table.mapGroup, table.mapNum)
-        val encRateMult = computeEncounterRateMultiplier(repelApplicable, modifiers, sandstormMap)
+        val sandstormMap = modifiers.sandstorm
+        val encRateMult = computeEncounterRateMultiplier(method, repelApplicable, modifiers)
         val badges = buildBadges(method, repelApplicable, rawSlots, modifiers, swarmInfo != null, feebasTileHit, sandstormMap)
         val summary = buildModifierSummary(
             method, repelApplicable, repelApplied, repelLv, modifiers, encRateMult, swarmInfo != null, feebasTileHit, sandstormMap, roamerOnlyViaRepel
@@ -527,7 +502,8 @@ object Gen3EncounterResolver {
             feebasRadar = modifiers.feebasRadar,
             swarmActive = swarmInfo != null,
             blockedEntries = blockedEntries,
-            maxUnlockLevel = maxUnlockLevel
+            maxUnlockLevel = maxUnlockLevel,
+            oddsEstimated = method == EncounterMethod.SURF && modifiers.leadAbility == OverworldAbility.STATIC
         )
     }
 
@@ -575,27 +551,22 @@ object Gen3EncounterResolver {
         }
     }
 
-    private fun isSandstormMap(version: Gen3Version, mapGroup: Int, mapNum: Int): Boolean {
-        return (version == Gen3Version.EMERALD || version == Gen3Version.RUBY || version == Gen3Version.SAPPHIRE) &&
-            mapGroup == 0 && mapNum == 26
-    }
-
     private fun computeEncounterRateMultiplier(
+        method: EncounterMethod?,
         repelApplicable: Boolean,
-        modifiers: EncounterModifiers,
-        isSandstormMap: Boolean
+        modifiers: EncounterModifiers
     ): Double {
         if (!repelApplicable) return 1.0
         var mult = modifiers.flute.rateMultiplier
-        when (modifiers.leadAbility) {
-            OverworldAbility.ILLUMINATE, OverworldAbility.ARENA_TRAP -> mult *= 2.0
-            OverworldAbility.STENCH, OverworldAbility.WHITE_SMOKE -> mult *= 0.5
-            OverworldAbility.SAND_VEIL -> if (isSandstormMap) mult *= 0.5
-            else -> Unit
+        if (method != EncounterMethod.ROCK_SMASH) {
+            mult *= when (modifiers.leadAbility) {
+                OverworldAbility.ILLUMINATE, OverworldAbility.ARENA_TRAP -> 2.0
+                OverworldAbility.STENCH, OverworldAbility.WHITE_SMOKE -> 0.5
+                OverworldAbility.SAND_VEIL -> if (modifiers.sandstorm) 0.5 else 1.0
+                else -> 1.0
+            }
         }
-        if (modifiers.leadCleanseTag) {
-            mult *= (2.0 / 3.0)
-        }
+        if (modifiers.leadCleanseTag) mult *= (2.0 / 3.0)
         return mult
     }
 
@@ -619,11 +590,13 @@ object Gen3EncounterResolver {
                 t?.first == PokemonType.ELECTRIC || t?.second == PokemonType.ELECTRIC
             }
             OverworldAbility.STICKY_HOLD, OverworldAbility.SUCTION_CUPS -> isFishing
-            OverworldAbility.INTIMIDATE, OverworldAbility.KEEN_EYE,
+            OverworldAbility.INTIMIDATE, OverworldAbility.KEEN_EYE -> repelApplicable
             OverworldAbility.ILLUMINATE, OverworldAbility.ARENA_TRAP,
-            OverworldAbility.STENCH, OverworldAbility.WHITE_SMOKE -> repelApplicable
-            OverworldAbility.SAND_VEIL -> repelApplicable && isSandstormMap
-            OverworldAbility.SWARM -> method == EncounterMethod.WALK
+            OverworldAbility.STENCH, OverworldAbility.WHITE_SMOKE ->
+                repelApplicable && method != EncounterMethod.ROCK_SMASH
+            OverworldAbility.SAND_VEIL ->
+                repelApplicable && method != EncounterMethod.ROCK_SMASH && isSandstormMap
+            OverworldAbility.SWARM -> false
             OverworldAbility.HUSTLE, OverworldAbility.PRESSURE, OverworldAbility.VITAL_SPIRIT,
             OverworldAbility.SYNCHRONIZE, OverworldAbility.CUTE_CHARM,
             OverworldAbility.COMPOUND_EYES -> true
@@ -696,7 +669,7 @@ object Gen3EncounterResolver {
                 OverworldAbility.STICKY_HOLD, OverworldAbility.SUCTION_CUPS ->
                     method == EncounterMethod.OLD_ROD || method == EncounterMethod.GOOD_ROD || method == EncounterMethod.SUPER_ROD
                 OverworldAbility.INTIMIDATE, OverworldAbility.KEEN_EYE -> repelApplicable
-                OverworldAbility.SAND_VEIL -> repelApplicable && isSandstormMap
+                OverworldAbility.SAND_VEIL -> repelApplicable && method != EncounterMethod.ROCK_SMASH && isSandstormMap
                 OverworldAbility.HUSTLE, OverworldAbility.PRESSURE, OverworldAbility.VITAL_SPIRIT,
                 OverworldAbility.SYNCHRONIZE, OverworldAbility.CUTE_CHARM, OverworldAbility.COMPOUND_EYES -> true
                 else -> false

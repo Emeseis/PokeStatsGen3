@@ -261,11 +261,11 @@ class Gen3EncounterModifiersTest {
         assertEquals("12.5%", HudFormatting.formatPercent(12.5))
         assertEquals("20%", HudFormatting.formatPercent(20.0))
 
-        // Sandshrew (#27) has Sand Veil: 0.5x + badge ONLY on Route 111 (0, 26) in Emerald
+        // Sandshrew has Sand Veil when the live weather is sandstorm.
         val sandshrew = fakeMon(speciesId = 27, level = 20)
         val sandMods = EncounterModifiers.fromSession(Gen3Version.EMERALD, partyOf(sandshrew), RepelMode.AUTO, 0, 0)
         val route111 = Gen3EncounterDatabase.getMap(Gen3Version.EMERALD, 0, 26)!!
-        val res111 = Gen3EncounterResolver.resolve(route111, EncounterMethod.WALK, sandMods)!!
+        val res111 = Gen3EncounterResolver.resolve(route111, EncounterMethod.WALK, sandMods.copy(sandstorm = true))!!
         assertEquals(0.5, res111.encounterRateMultiplier, 1e-6)
         assertTrue("SAND VEIL" in res111.activeBadges)
         assertEquals("Sand Veil", res111.modifierSummary)
@@ -276,7 +276,7 @@ class Gen3EncounterModifiersTest {
         assertFalse("SAND VEIL" in res101.activeBadges)
         assertNull(res101.modifierSummary)
 
-        // Beedrill (#15) has Swarm ability: badge only on WALK, not OLD_ROD
+        // Swarm affects cries and is not an encounter odds modifier.
         val beedrill = fakeMon(speciesId = 15, level = 20)
         val swarmMods = EncounterModifiers.fromSession(Gen3Version.EMERALD, partyOf(beedrill), RepelMode.AUTO, 0, 0)
         val mixedTable = MapEncounterTable(
@@ -288,7 +288,7 @@ class Gen3EncounterModifiersTest {
                 EncounterMethod.OLD_ROD to listOf(RawEncounterSlot(129, 5, 5, 100))
             )
         )
-        assertTrue("SWARM" in Gen3EncounterResolver.resolve(mixedTable, EncounterMethod.WALK, swarmMods)!!.activeBadges)
+        assertFalse("SWARM" in Gen3EncounterResolver.resolve(mixedTable, EncounterMethod.WALK, swarmMods)!!.activeBadges)
         assertFalse("SWARM" in Gen3EncounterResolver.resolve(mixedTable, EncounterMethod.OLD_ROD, swarmMods)!!.activeBadges)
     }
 }

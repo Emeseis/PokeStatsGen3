@@ -20,9 +20,9 @@ enum class OverworldAbility(
     SWARM("Swarm", "SWARM", true),
     SAND_VEIL("Sand Veil", "SAND VEIL", true),
     ILLUMINATE("Illuminate", "ENC 2\u00D7", false),
-    ARENA_TRAP("Arena Trap", "ENC 2\u00D7", false),
+    ARENA_TRAP("Arena Trap", "ENC 2\u00D7", true),
     STENCH("Stench", "ENC 0.5\u00D7", false),
-    WHITE_SMOKE("White Smoke", "ENC 0.5\u00D7", false)
+    WHITE_SMOKE("White Smoke", "ENC 0.5\u00D7", true)
 }
 
 enum class FluteState(val badge: String, val rateMultiplier: Double) {
