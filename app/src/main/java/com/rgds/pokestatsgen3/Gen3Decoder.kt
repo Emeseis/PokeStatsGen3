@@ -214,7 +214,7 @@ object Gen3Decoder {
         isJapanese: Boolean = false,
         requireSpeciesValid: Boolean = true
     ): DecodedPokemon? {
-        if (offset < 0 || offset + MON_SIZE > bytes.size) return null
+        if (offset < 0 || offset > bytes.size - MON_SIZE) return null
 
         val personality = readUInt32LE(bytes, offset + 0)
         val otId = readUInt32LE(bytes, offset + 4)

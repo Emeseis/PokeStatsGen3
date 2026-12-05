@@ -65,6 +65,7 @@ The script automatically:
 
 ## Project Structure
 
+- `tools/gen3_layouts.json` — Shared RAM layouts. Regenerate with `python tools/generate_layouts.py` and verify with `--check`. Runtime activation requires a verified core and a recognized revision of the loaded ROM.
 - `native/` — Native C helper (`pokestats_reader.c`) for passive `gpSP` RAM polling (`--probe`, `--daemon` `SNAP`) and touch input (`--touch` on `gt9xx-0`), plus `build.ps1`.
 - `app/src/main/java/com/rgds/pokestatsgen3/`
   - **Core Gen 3 logic & tables:** `Gen3Games.kt`, `Gen3Decoder.kt`, `Gen3Rng.kt`, `Gen3TypeChart.kt`, `SpeciesTable.kt`, `Gen3Metadata.kt`, `Gen3BattleResolver.kt`

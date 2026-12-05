@@ -38,10 +38,9 @@ object PokeStatsHudDaemon {
     private var dismissedByUser = false
     private var dismissedProbeTicks = 0
     private var activePollTicks = 0
-    private var gameIdentifiedByRom = false
+    private var gameIdentity: GameIdentity? = null
     private var detectedGame: Gen3GameConfig? = null
-    private var lastRomPath = ""
-    private var lastGameCode = ""
+    private var unstablePolls = 0
 
     private val sessionState = HudSessionState()
     private val preferences = HudPreferences()
@@ -168,76 +167,42 @@ object PokeStatsHudDaemon {
             dismissedProbeTicks = 0
         }
 
-        val cachedGame = detectedGame
-        var game: Gen3GameConfig? = null
-        var snapshot: MemorySnapshot? = null
-
-        if (cachedGame != null && sessionActive && !dismissedByUser && activePollTicks < ACTIVE_PROBE_INTERVAL_TICKS) {
-            val fastSnap = memoryReader.readSnapshot(cachedGame)
-            if (fastSnap != null && fastSnap.isOk) {
-                activePollTicks++
-                if (fastSnap.romPath != lastRomPath || fastSnap.gameCode != lastGameCode) {
-                    activePollTicks = 0
-                    handleRomChanged(fastSnap.romPath, fastSnap.gameCode)
-                } else {
-                    game = cachedGame
-                    snapshot = fastSnap
-                }
-            } else {
-                activePollTicks = 0
-                if (fastSnap?.status == "NO_PROCESS" || fastSnap?.status == "NO_CORE") {
-                    resetGameDetection()
-                    onGameEnded(clearDismissed = true)
-                    return false
-                }
-            }
-        }
-
-        if (snapshot == null) {
+        if (detectedGame == null || !sessionActive || dismissedByUser || activePollTicks >= ACTIVE_PROBE_INTERVAL_TICKS) {
             activePollTicks = 0
             val probe = memoryReader.probe()
             if (isSystemPaused()) {
                 onSystemPaused()
                 return false
             }
-            if (probe == null || !probe.isReady) {
+            val identity = probe?.identity
+            val layout = identity?.let(Gen3Games::findConfirmedLayout)
+            if (probe?.isReady != true || identity == null || layout == null) {
                 resetGameDetection()
                 onGameEnded(clearDismissed = true)
                 return false
             }
-
-            if (probe.romPath != lastRomPath || probe.gameCode != lastGameCode) {
-                handleRomChanged(probe.romPath, probe.gameCode)
+            if (identity != gameIdentity) {
+                onGameEnded(clearDismissed = true)
+                gameIdentity = identity
+                detectedGame = layout
             }
-
-            if (dismissedByUser) {
-                return false
-            }
-
-            val resolved = resolveGameConfig(probe)
-            if (resolved == null) {
-                onGameEnded()
-                return false
-            }
-
-            val probedSnap = memoryReader.readSnapshot(resolved)
-            if (isSystemPaused()) {
-                onSystemPaused()
-                return false
-            }
-            if (probedSnap == null || !probedSnap.isOk) {
-                onGameEnded()
-                return false
-            }
-            game = resolved
-            snapshot = probedSnap
+            if (dismissedByUser) return false
         }
 
+        val activeGame = detectedGame ?: return false
+        val snapshot = memoryReader.readSnapshot(activeGame)
         if (isSystemPaused()) {
             onSystemPaused()
             return false
         }
-        val activeGame = game ?: return false
+        if (snapshot?.status == "UNSTABLE" && sessionActive && unstablePolls++ < 2) return true
+        unstablePolls = 0
+        if (snapshot == null || !snapshot.isOk || snapshot.identity != gameIdentity) {
+            resetGameDetection()
+            onGameEnded(clearDismissed = true)
+            return false
+        }
+        activePollTicks++
         val activeSnapshot = snapshot
         val decodedParty = if (activeSnapshot.partyCount in 1..Gen3Decoder.PARTY_SIZE) {
             Gen3Decoder.decodeParty(activeSnapshot.partyBytes, activeSnapshot.partyCount, activeGame.isJapanese)
@@ -265,12 +230,6 @@ object PokeStatsHudDaemon {
                 mapTable = mapTable,
                 activity = activity
             )
-            val hasParty = stateSnapshot.party.any { it != null }
-            if (!hasParty && !gameIdentifiedByRom) {
-                onGameEndedLocked()
-                return false
-            }
-
             sessionActive = true
             lastMapTable = mapTable
             lastSnapshot = activeSnapshot
@@ -280,8 +239,8 @@ object PokeStatsHudDaemon {
                 version = activeGame.version,
                 party = stateSnapshot.party,
                 repelMode = stateSnapshot.repelMode,
-                repelSteps = activeSnapshot.repelSteps,
-                fluteByte = activeSnapshot.fluteByte,
+                repelSteps = activeSnapshot.repelSteps.takeIf { activeSnapshot.repelValid } ?: 0,
+                fluteByte = activeSnapshot.fluteByte.takeIf { activeSnapshot.fluteValid } ?: 0,
                 snapshot = activeSnapshot
             )
             val resolvedMap = Gen3EncounterResolver.resolve(mapTable, stateSnapshot.selectedEncounterMethod, modifiers)
@@ -325,22 +284,9 @@ object PokeStatsHudDaemon {
 
     private fun resetGameDetection() {
         detectedGame = null
-        gameIdentifiedByRom = false
-        lastRomPath = ""
-        lastGameCode = ""
+        gameIdentity = null
+        unstablePolls = 0
         activePollTicks = 0
-    }
-
-    private fun handleRomChanged(romPath: String, gameCode: String) {
-        detectedGame = null
-        gameIdentifiedByRom = false
-        synchronized(lock) {
-            cachedInitialSeed = null
-            sessionState.resetForNewGame(preservePreferences = true)
-            clearDismissedState()
-        }
-        lastRomPath = romPath
-        lastGameCode = gameCode
     }
 
     private fun isSystemPaused(): Boolean {
@@ -358,34 +304,6 @@ object PokeStatsHudDaemon {
         } catch (_: Throwable) {
             defaultVal
         }
-    }
-
-    private fun resolveGameConfig(probe: ProbeResult): Gen3GameConfig? {
-        detectedGame?.let { return it }
-
-        Gen3Games.findByGameCode(probe.gameCode)?.let {
-            detectedGame = it
-            gameIdentifiedByRom = true
-            return it
-        }
-        Gen3Games.findByRomPath(probe.romPath)?.let {
-            detectedGame = it
-            gameIdentifiedByRom = true
-            return it
-        }
-
-        for (layout in Gen3Games.uniqueLayouts) {
-            val snap = memoryReader.readSnapshot(layout) ?: continue
-            if (snap.isOk && snap.partyCount in 1..Gen3Decoder.PARTY_SIZE) {
-                val firstMon = Gen3Decoder.decodePokemon(snap.partyBytes, 0, layout.isJapanese)
-                if (firstMon != null) {
-                    detectedGame = layout
-                    gameIdentifiedByRom = false
-                    return layout
-                }
-            }
-        }
-        return null
     }
 
     private fun onSystemPaused() {
@@ -593,8 +511,8 @@ object PokeStatsHudDaemon {
                 version = lastGameVersion,
                 party = state.party,
                 repelMode = sessionState.repelMode,
-                repelSteps = snap?.repelSteps ?: 0,
-                fluteByte = snap?.fluteByte ?: 0,
+                repelSteps = snap?.takeIf { it.repelValid }?.repelSteps ?: 0,
+                fluteByte = snap?.takeIf { it.fluteValid }?.fluteByte ?: 0,
                 snapshot = snap
             )
             val updatedMapState = Gen3EncounterResolver.resolve(lastMapTable, sessionState.selectedEncounterMethod, modifiers)

@@ -41,6 +41,16 @@ class MemoryReaderTest {
         }
     }
 
+    @Test
+    fun selectsLayoutOnlyForRecognizedRomRevision() {
+        val json = """{"status":"OK","pid":23,"processStart":1000,"gpspBase":"0x2000",
+            "gameCode":"BPEE","romIdentity":"a:b","romRevision":0}"""
+        val rom = MemoryReader.parseProbeJson(json)!!.identity!!
+        assertEquals(Gen3Version.EMERALD, Gen3Games.findConfirmedLayout(rom)?.version)
+        assertNull(Gen3Games.findConfirmedLayout(rom.copy(revision = 1)))
+        assertNull(MemoryReader.parseProbeJson(json.replace("processStart", "other"))!!.identity)
+    }
+
     private class FakeProcess(
         private val source: InputStream,
         private val onDestroy: () -> Unit = {}

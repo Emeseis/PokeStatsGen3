@@ -9,6 +9,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
+data class GameIdentity(
+    val pid: Int,
+    val processStart: Long,
+    val gpspBase: String,
+    val gameCode: String,
+    val revision: Int,
+    val romIdentity: String
+)
+
 data class ProbeResult(
     val status: String,
     val pid: Int,
@@ -17,7 +26,8 @@ data class ProbeResult(
     val ewramMapped: Boolean,
     val iwramMapped: Boolean,
     val romPath: String,
-    val gameCode: String
+    val gameCode: String,
+    val identity: GameIdentity? = null
 ) {
     val isReady: Boolean get() = status == "OK" && ewramMapped && iwramMapped
 }
@@ -69,7 +79,10 @@ data class MemorySnapshot(
     val outbreakMapGroup: Int = 0,
     val outbreakMapNum: Int = 0,
     val feebasSeedValid: Boolean = false,
-    val feebasSeed: Int = 0
+    val feebasSeed: Int = 0,
+    val identity: GameIdentity? = null,
+    val repelValid: Boolean = false,
+    val fluteValid: Boolean = false
 ) {
     val isOk: Boolean
         get() = status == "OK" &&
@@ -126,7 +139,8 @@ data class MemorySnapshot(
             outbreakMapGroup == other.outbreakMapGroup &&
             outbreakMapNum == other.outbreakMapNum &&
             feebasSeedValid == other.feebasSeedValid &&
-            feebasSeed == other.feebasSeed
+            feebasSeed == other.feebasSeed &&
+            identity == other.identity && repelValid == other.repelValid && fluteValid == other.fluteValid
     }
 
     override fun hashCode(): Int {
@@ -177,6 +191,9 @@ data class MemorySnapshot(
         result = 31 * result + outbreakMapNum
         result = 31 * result + feebasSeedValid.hashCode()
         result = 31 * result + feebasSeed
+        result = 31 * result + (identity?.hashCode() ?: 0)
+        result = 31 * result + repelValid.hashCode()
+        result = 31 * result + fluteValid.hashCode()
         return result
     }
 }
@@ -365,7 +382,8 @@ class MemoryReader(
                 ewramMapped = extractJsonBoolean(json, "ewramMapped") ?: false,
                 iwramMapped = extractJsonBoolean(json, "iwramMapped") ?: false,
                 romPath = extractJsonString(json, "romPath") ?: "",
-                gameCode = extractJsonString(json, "gameCode") ?: ""
+                gameCode = extractJsonString(json, "gameCode") ?: "",
+                identity = parseIdentity(json)
             )
         }
 
@@ -421,8 +439,21 @@ class MemoryReader(
                 outbreakMapGroup = extractJsonLong(json, "outbreakMapGroup")?.toInt() ?: 0,
                 outbreakMapNum = extractJsonLong(json, "outbreakMapNum")?.toInt() ?: 0,
                 feebasSeedValid = extractJsonBoolean(json, "feebasSeedValid") ?: false,
-                feebasSeed = extractJsonLong(json, "feebasSeed")?.toInt() ?: 0
+                feebasSeed = extractJsonLong(json, "feebasSeed")?.toInt() ?: 0,
+                identity = parseIdentity(json),
+                repelValid = extractJsonBoolean(json, "repelValid") ?: false,
+                fluteValid = extractJsonBoolean(json, "fluteValid") ?: false
             )
+        }
+
+        private fun parseIdentity(json: String): GameIdentity? {
+            val pid = extractJsonLong(json, "pid")?.toInt()?.takeIf { it > 0 } ?: return null
+            val started = extractJsonLong(json, "processStart")?.takeIf { it > 0 } ?: return null
+            val base = extractJsonString(json, "gpspBase")?.takeIf { it.isNotBlank() } ?: return null
+            val code = extractJsonString(json, "gameCode")?.takeIf { it.length == 4 } ?: return null
+            val revision = extractJsonLong(json, "romRevision")?.toInt()?.takeIf { it in 0..255 } ?: return null
+            val rom = extractJsonString(json, "romIdentity")?.takeIf { it.isNotBlank() } ?: return null
+            return GameIdentity(pid, started, base, code, revision, rom)
         }
 
         private fun parseIntCsv(csv: String?, expectedSize: Int, fallback: IntArray): IntArray {
