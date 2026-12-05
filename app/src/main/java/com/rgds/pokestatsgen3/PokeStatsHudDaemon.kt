@@ -268,6 +268,7 @@ object PokeStatsHudDaemon {
                 battleKind = stateSnapshot.battleKind,
                 enemyDexStatus = enemyDexStatus,
                 showTechnicalInfo = stateSnapshot.showTechnicalInfo,
+                enemyIsPreview = stateSnapshot.enemyIsPreview,
                 rngFrame = resolveUiRngFrame(
                     showTechnicalInfo = stateSnapshot.showTechnicalInfo,
                     selectedTab = stateSnapshot.selectedTab,
@@ -537,6 +538,7 @@ object PokeStatsHudDaemon {
                 battleKind = sessionState.lastBattleKind,
                 enemyDexStatus = enemyDexStatus,
                 showTechnicalInfo = sessionState.showTechnicalInfo,
+                enemyIsPreview = sessionState.currentEnemyIsPreview,
                 rngFrame = resolveUiRngFrame(
                     showTechnicalInfo = sessionState.showTechnicalInfo,
                     selectedTab = sessionState.selectedTab,

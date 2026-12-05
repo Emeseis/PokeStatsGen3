@@ -29,9 +29,9 @@ object HudFormatting {
         if (rngFrame == null) return ""
         return when {
             rngFrame.advances != null && rngFrame.initialSeed != null && rngFrame.initialSeed != 0 ->
-                "S0: %04X  Frame: %,d".format(Locale.US, rngFrame.initialSeed, rngFrame.advances)
+                "S0: %04X  Advances: %,d".format(Locale.US, rngFrame.initialSeed, rngFrame.advances)
             rngFrame.advances != null ->
-                "Frame: %,d".format(Locale.US, rngFrame.advances)
+                "Advances: %,d".format(Locale.US, rngFrame.advances)
             else ->
                 "Seed: %08X".format(Locale.US, rngFrame.seed)
         }
@@ -56,7 +56,8 @@ data class OverlayUiState(
     val battleKind: BattleKind = BattleKind.NONE,
     val enemyDexStatus: DexStatus = DexStatus.UNKNOWN,
     val showTechnicalInfo: Boolean = false,
-    val rngFrame: RngFrameInfo? = null
+    val rngFrame: RngFrameInfo? = null,
+    val enemyIsPreview: Boolean = false
 )
 
 sealed class HudAction {

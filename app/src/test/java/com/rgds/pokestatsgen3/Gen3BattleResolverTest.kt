@@ -29,7 +29,7 @@ class Gen3BattleResolverTest {
         speciesId: Int,
         level: Int = 10,
         currentHp: Int = 30,
-        maxHp: Int = 30
+        maxHp: Int = maxOf(30, currentHp)
     ): ByteArray {
         val pid = pidMultiplier * 24L
         val otId = 0x12345678L
@@ -75,8 +75,8 @@ class Gen3BattleResolverTest {
         battlerPartyIndexes: IntArray = intArrayOf(0, 0, 0, 0),
         battlerPositions: IntArray = intArrayOf(0, 1, 2, 3),
         monToSwitchIntoIds: IntArray = intArrayOf(6, 6, 6, 6),
-        inBattleValid: Boolean = false,
-        inBattle: Boolean = false
+        inBattleValid: Boolean = true,
+        inBattle: Boolean = true
     ): MemorySnapshot {
         return MemorySnapshot(
             status = "OK",
@@ -174,16 +174,17 @@ class Gen3BattleResolverTest {
             battleTypeFlags = 0x9L,
             battlersCount = 4,
             absentBattlerFlags = 1 shl 1, // battler 1 (OPPONENT_LEFT) absent
-            battlerPartyIndexes = intArrayOf(0, 0, 1, 1)
+            battlerPartyIndexes = intArrayOf(0, 1, 1, 1)
         )
         val resolved = Gen3BattleResolver.resolve(snap, isJapanese = false)
-        assertFalse(resolved.isDoubleBattle)
-        assertEquals(283, resolved.leftEnemy?.speciesId)
-        assertNull(resolved.rightEnemy)
+        assertTrue(resolved.isDoubleBattle)
+        assertNull(resolved.leftEnemy)
+        assertFalse(resolved.leftMayBeTransient)
+        assertEquals(283, resolved.rightEnemy?.speciesId)
     }
 
     @Test
-    fun fallsBackToSlot0WhenStaleBattlerIndexPointsToEmptySlot() {
+    fun treatsMissingActiveSlotAsTransientRatherThanShowingTheReserve() {
         val wildSlot0 = buildValidMon(1L, speciesId = 277, level = 4, currentHp = 16)
         val snap = snapshotWithEnemies(
             enemyBytes = buildEnemyParty(0 to wildSlot0),
@@ -193,7 +194,8 @@ class Gen3BattleResolverTest {
         )
         val resolved = Gen3BattleResolver.resolve(snap, isJapanese = false)
         assertFalse(resolved.isDoubleBattle)
-        assertEquals(277, resolved.leftEnemy?.speciesId)
+        assertNull(resolved.leftEnemy)
+        assertTrue(resolved.leftMayBeTransient)
     }
 
     @Test
@@ -215,7 +217,7 @@ class Gen3BattleResolverTest {
     }
 
     @Test
-    fun retainsLastOpponentForManualInspectionWhenInBattleIsFalse() {
+    fun ignoresResidualEnemyPartyOutsideBattleOrWithUnknownBattleState() {
         val lastWild = buildValidMon(1L, speciesId = 392, level = 4, currentHp = 14)
         val snap = snapshotWithEnemies(
             enemyBytes = buildEnemyParty(0 to lastWild),
@@ -227,8 +229,9 @@ class Gen3BattleResolverTest {
         val resolved = Gen3BattleResolver.resolve(snap, isJapanese = false)
         assertFalse(resolved.inBattle)
         assertFalse(resolved.isDoubleBattle)
-        assertEquals(392, resolved.leftEnemy?.speciesId)
+        assertNull(resolved.leftEnemy)
         assertNull(resolved.rightEnemy)
+        assertFalse(Gen3BattleResolver.resolve(snap.copy(inBattleValid = false), false).battleKnown)
     }
 
     @Test
@@ -286,8 +289,9 @@ class Gen3BattleResolverTest {
 
         val resolved = Gen3BattleResolver.resolve(snap, isJapanese = false)
         assertEquals(BattleKind.TRAINER, resolved.battleKind)
-        assertEquals(392, resolved.leftEnemy?.speciesId)
-        assertEquals(38, resolved.leftEnemy?.currentHp)
+        assertEquals(288, resolved.leftEnemy?.speciesId)
+        assertEquals(392, resolved.leftPreview?.speciesId)
+        assertEquals(38, resolved.leftPreview?.currentHp)
     }
 
     @Test
@@ -347,7 +351,8 @@ class Gen3BattleResolverTest {
         )
         val resolved = Gen3BattleResolver.resolve(snap, isJapanese = false)
         assertTrue(resolved.isDoubleBattle)
-        assertEquals(277, resolved.leftEnemy?.speciesId)
+        assertEquals(288, resolved.leftEnemy?.speciesId)
+        assertEquals(277, resolved.leftPreview?.speciesId)
         assertEquals(283, resolved.rightEnemy?.speciesId)
 
         // Guard: if switch-in index ever collided with partner's active slot (1), ignore it

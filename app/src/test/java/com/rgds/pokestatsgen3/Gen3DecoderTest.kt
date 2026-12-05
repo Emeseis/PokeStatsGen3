@@ -377,6 +377,8 @@ class Gen3DecoderTest {
         raw[18] = 2 // English
         raw[19] = 0x04 // isEgg flag
         raw[84] = 5 // level
+        putLe16(86, 20)
+        putLe16(88, 20)
 
         val speciesId = 280 // Torchic
         val heldItem = 197 // Lucky Egg
@@ -403,5 +405,7 @@ class Gen3DecoderTest {
         assertEquals(heldItem, decoded.heldItem)
         assertEquals(eggCycles, decoded.friendship)
         assertEquals(1, decoded.abilitySlot)
+        raw[19] = 0x05 // Egg and Bad Egg flags
+        assertNull(Gen3Decoder.decodePokemon(raw, 0))
     }
 }

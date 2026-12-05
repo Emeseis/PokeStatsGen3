@@ -309,7 +309,8 @@ object HudCanvasRenderer {
             } else {
                 24f
             }
-            val title = activeMon.speciesName.uppercase()
+            val preview = state.selectedTab == HudSessionState.WILD_TAB && state.enemyIsPreview
+            val title = (if (preview) "NEXT " else "") + activeMon.speciesName.uppercase()
             val types = if (!activeMon.isEgg) Gen3TypeChart.getTypes(activeMon.speciesId) else null
             val suffixWidth = measureHeaderTypesWidth(types, activeMon.isEgg)
 
@@ -1098,7 +1099,7 @@ object HudCanvasRenderer {
 
     private fun drawTypeDefensesCard(canvas: Canvas, activeMon: DecodedPokemon?, state: OverlayUiState) {
         drawPill(canvas, typeDefenseCardRect, 10f, COLOR_CARD, COLOR_BORDER, 255)
-        drawText(canvas, "TYPE DEFENSES", 336f, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
+        drawText(canvas, "BASE TYPE DEFENSES", 336f, 158f, COLOR_TEXT_MUTED, 11f, sansBoldTypeface, Paint.Align.LEFT)
 
         fillPaint.color = COLOR_BORDER
         canvas.drawRect(334f, 168f, 620f, 169.5f, fillPaint)

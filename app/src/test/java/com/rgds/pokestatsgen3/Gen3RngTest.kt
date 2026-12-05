@@ -105,11 +105,11 @@ class Gen3RngTest {
     fun formatRngFrameLabelFormatsEmeraldFrlgAndFallback() {
         assertEquals("", HudFormatting.formatRngFrameLabel(null))
         assertEquals(
-            "Frame: 1,234",
+            "Advances: 1,234",
             HudFormatting.formatRngFrameLabel(RngFrameInfo(seed = 0x12345678L, initialSeed = 0, advances = 1234L))
         )
         assertEquals(
-            "S0: 05A0  Frame: 1,234",
+            "S0: 05A0  Advances: 1,234",
             HudFormatting.formatRngFrameLabel(RngFrameInfo(seed = 0x12345678L, initialSeed = 0x05A0, advances = 1234L))
         )
         assertEquals(

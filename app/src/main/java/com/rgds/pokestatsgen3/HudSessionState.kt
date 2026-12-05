@@ -14,7 +14,8 @@ data class SessionSnapshot(
     val selectedEncounterMethod: EncounterMethod? = null,
     val repelMode: RepelMode = RepelMode.AUTO,
     val battleKind: BattleKind = BattleKind.NONE,
-    val showTechnicalInfo: Boolean = false
+    val showTechnicalInfo: Boolean = false,
+    val enemyIsPreview: Boolean = false
 )
 
 /**
@@ -51,12 +52,16 @@ class HudSessionState(
         get() = lastEnemies
 
     val currentEnemy: DecodedPokemon?
-        get() = lastEnemies.getOrNull(selectedEnemyIndex)
+        get() = lastPreviews.getOrNull(selectedEnemyIndex) ?: lastEnemies.getOrNull(selectedEnemyIndex)
+
+    val currentEnemyIsPreview: Boolean
+        get() = lastPreviews.getOrNull(selectedEnemyIndex) != null
 
     private var lastPartyTab: Int = DEFAULT_TAB
     private var lastParty: List<DecodedPokemon?> = List(Gen3Decoder.PARTY_SIZE) { null }
     private val partyMissingTicks = IntArray(Gen3Decoder.PARTY_SIZE)
     private var lastEnemies: List<DecodedPokemon> = emptyList()
+    private var lastPreviews: List<DecodedPokemon?> = emptyList()
     private val lastEnemySlots: Array<DecodedPokemon?> = arrayOfNulls(2)
     private val enemySlotMissingTicks = IntArray(2)
     private var battleEndMissingTicks = 0
@@ -93,6 +98,7 @@ class HudSessionState(
         lastParty = List(Gen3Decoder.PARTY_SIZE) { null }
         partyMissingTicks.fill(0)
         lastEnemies = emptyList()
+        lastPreviews = emptyList()
         lastEnemySlots.fill(null)
         enemySlotMissingTicks.fill(0)
         battleEndMissingTicks = 0
@@ -258,7 +264,7 @@ class HudSessionState(
         return SessionSnapshot(
             selectedTab = selectedTab,
             party = party,
-            enemy = enemies.getOrNull(selectedEnemyIndex),
+            enemy = currentEnemy,
             autoModeEnabled = autoModeEnabled,
             enemies = enemies,
             selectedEnemyIndex = selectedEnemyIndex,
@@ -269,7 +275,8 @@ class HudSessionState(
             selectedEncounterMethod = selectedEncounterMethod,
             repelMode = repelMode,
             battleKind = lastBattleKind,
-            showTechnicalInfo = showTechnicalInfo
+            showTechnicalInfo = showTechnicalInfo,
+            enemyIsPreview = currentEnemyIsPreview
         )
     }
 
@@ -414,9 +421,23 @@ class HudSessionState(
             if (state.battleKind != BattleKind.NONE) {
                 lastBattleKind = state.battleKind
             }
-            val slot0 = stabilizeEnemySlot(0, state.leftEnemy, allowGrace = true)
-            val slot1 = stabilizeEnemySlot(1, state.rightEnemy, allowGrace = state.isDoubleBattle)
-            val combined = listOfNotNull(slot0, slot1)
+            val selected = lastEnemies.getOrNull(selectedEnemyIndex)
+            val slot0 = stabilizeEnemySlot(0, state.leftEnemy, state.leftMayBeTransient)
+            val slot1 = stabilizeEnemySlot(1, state.rightEnemy, state.rightMayBeTransient)
+            val duplicateTransientSlot = slot0 != null && slot0 == slot1 &&
+                (state.leftEnemy == null || state.rightEnemy == null)
+            val combined = if (duplicateTransientSlot) listOfNotNull(slot0) else listOfNotNull(slot0, slot1)
+            selected?.let { previous ->
+                combined.indexOfFirst { it.personality == previous.personality && it.otId == previous.otId }
+                    .takeIf { it >= 0 }?.let { selectedEnemyIndex = it }
+            }
+            lastPreviews = combined.map {
+                when (it) {
+                    state.leftEnemy -> state.leftPreview
+                    state.rightEnemy -> state.rightPreview
+                    else -> null
+                }
+            }
             lastEnemies = combined
             return combined
         }
@@ -426,11 +447,12 @@ class HudSessionState(
             return lastEnemies
         }
 
+        lastPreviews = emptyList()
         battleEndMissingTicks = 0
         inBattle = false
         enemySlotMissingTicks.fill(0)
         // Preserve last opponent for post-battle manual inspection
-        val postBattleEnemy = state.leftEnemy ?: lastEnemies.firstOrNull()
+        val postBattleEnemy = lastEnemies.getOrNull(selectedEnemyIndex) ?: lastEnemies.firstOrNull()
         lastBattleKind = when {
             postBattleEnemy == null -> BattleKind.NONE
             lastBattleKind != BattleKind.NONE -> lastBattleKind

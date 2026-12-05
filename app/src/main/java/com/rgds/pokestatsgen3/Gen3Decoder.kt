@@ -216,6 +216,8 @@ object Gen3Decoder {
     ): DecodedPokemon? {
         if (offset < 0 || offset > bytes.size - MON_SIZE) return null
 
+        val headerFlags = bytes[offset + 19].toInt() and 0xFF
+        if (headerFlags and 1 != 0) return null // Bad Egg
         val personality = readUInt32LE(bytes, offset + 0)
         val otId = readUInt32LE(bytes, offset + 4)
         if (personality == 0L && otId == 0L) return null
@@ -251,6 +253,8 @@ object Gen3Decoder {
             spD = readUInt16LE(bytes, offset + 98),
             spe = readUInt16LE(bytes, offset + 94)
         )
+
+        if (level !in 1..100 || stats.hp == 0 || currentHp > stats.hp) return null
 
         val evs = PokemonStats(
             hp = (ss[2][0] and 0xFFL).toInt(),
@@ -290,7 +294,6 @@ object Gen3Decoder {
             in 2..7 -> false
             else -> isJapanese
         }
-        val headerFlags = bytes[offset + 19].toInt() and 0xFF
         val isEgg = ((headerFlags ushr 2) and 1) != 0 || ((ivFlags ushr 30) and 1L) != 0L
         val abilitySlot = ((ivFlags ushr 31) and 1L).toInt()
         val shinyValue = (((key ushr 16) and 0xFFFFL) xor (key and 0xFFFFL)).toInt()
