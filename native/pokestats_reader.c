@@ -19,6 +19,7 @@
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
+#include "touch_type_a.h"
 
 #define TARGET_PROCESS "com.retroarch.aarch64"
 #define TARGET_CORE "gpsp_libretro_android.so"
@@ -1428,6 +1429,15 @@ static int run_touch_grab(const char *target_name) {
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
 
+    // EVIOCGABS can succeed for an axis the device does not advertise.
+    uint8_t abs_bits[(ABS_MAX + 8) / 8] = {0};
+    if (ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(abs_bits)), abs_bits) < 0) {
+        fprintf(stderr, "Cannot read touchscreen capabilities: %s\n", strerror(errno));
+        close(fd);
+        return 1;
+    }
+    const bool has_slots = (abs_bits[ABS_MT_SLOT / 8] & (1U << (ABS_MT_SLOT % 8))) != 0;
+    TouchTypeA type_a = {0};
     int slot = 0;
     int cur_x = -1;
     int cur_y = -1;
@@ -1463,7 +1473,14 @@ static int run_touch_grab(const char *target_name) {
                 g_touch_stop = 1;
                 break;
             }
-            if (ev.type == EV_ABS) {
+            bool tap = false;
+            if (!has_slots) {
+                tap = touch_type_a_event(&type_a, &ev);
+                if (tap) {
+                    cur_x = type_a.x;
+                    cur_y = type_a.y;
+                }
+            } else if (ev.type == EV_ABS) {
                 if (ev.code == ABS_MT_SLOT) {
                     slot = ev.value;
                 } else if (ev.code == ABS_MT_TRACKING_ID && slot >= 0 && slot < 32) {
@@ -1484,18 +1501,19 @@ static int run_touch_grab(const char *target_name) {
                 }
             } else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
                 touching = (contacts & 1U) != 0;
-                if (!cancelled && was_touching && !touching && cur_x >= 0 && cur_y >= 0) {
-                    uint64_t now = monotonic_ms();
-                    if (now - last_tap_ms >= 120) {
-                        if (printf("TAP %d %d\n", cur_x, cur_y) < 0 || fflush(stdout) != 0) {
-                            g_touch_stop = 1;
-                            break;
-                        }
-                        last_tap_ms = now;
-                    }
-                }
+                tap = !cancelled && was_touching && !touching && cur_x >= 0 && cur_y >= 0;
                 was_touching = touching;
                 if (contacts == 0) cancelled = false;
+            }
+            if (tap) {
+                uint64_t now = monotonic_ms();
+                if (now - last_tap_ms >= 120) {
+                    if (printf("TAP %d %d\n", cur_x, cur_y) < 0 || fflush(stdout) != 0) {
+                        g_touch_stop = 1;
+                        break;
+                    }
+                    last_tap_ms = now;
+                }
             }
         }
     }
