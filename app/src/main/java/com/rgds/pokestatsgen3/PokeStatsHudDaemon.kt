@@ -31,6 +31,7 @@ object PokeStatsHudDaemon {
     private var surfaceControl: SurfaceControl? = null
     private var hudSurface: Surface? = null
     private var hudVisible = false
+    private var restoreBrightnessPending = false
 
     private var sessionActive = false
     @Volatile
@@ -108,7 +109,7 @@ object PokeStatsHudDaemon {
             running = false
             synchronized(lock) {
                 clearDismissedFlag()
-                hideHud(restoreBacklight = sessionActive && brightnessMode != BrightnessMode.SYNC)
+                hideHud(restoreBacklight = restoreBrightnessPending)
                 releaseSurface()
                 memoryReader.close()
             }
@@ -149,6 +150,10 @@ object PokeStatsHudDaemon {
             activePollTicks = 0
             onSystemPaused()
             return false
+        }
+
+        synchronized(lock) {
+            if (!sessionActive) restoreBacklightIfPending()
         }
 
         if (dismissedByUser) {
@@ -297,7 +302,7 @@ object PokeStatsHudDaemon {
             )
             lastState = uiState
             showAndRenderHud(uiState)
-            backlightController.sync(brightnessMode, overlayVisible = true)
+            syncVisibleBacklight()
         }
         return true
     }
@@ -372,7 +377,8 @@ object PokeStatsHudDaemon {
             if (!sessionActive && !hudVisible) return
             sessionActive = false
             lastState = null
-            hideHud(restoreBacklight = false)
+            hideHud(restoreBacklight = getProp("sys.screen.state", "on") == "on" &&
+                getProp("sys.gammaos.nano.screen_off", "0") != "1")
         }
     }
 
@@ -386,7 +392,7 @@ object PokeStatsHudDaemon {
     }
 
     private fun onGameEndedLocked() {
-        val shouldRestore = sessionActive && brightnessMode != BrightnessMode.SYNC
+        val shouldRestore = restoreBrightnessPending
         sessionActive = false
         lastMapTable = null
         lastSnapshot = null
@@ -396,9 +402,7 @@ object PokeStatsHudDaemon {
         activePollTicks = 0
         sessionState.resetForNewGame(preservePreferences = true)
         brightnessMode = activeBrightnessMode
-        if (hudVisible || shouldRestore) {
-            hideHud(restoreBacklight = shouldRestore)
-        }
+        hideHud(restoreBacklight = shouldRestore)
     }
 
     private fun clearDismissedState() {
@@ -418,17 +422,28 @@ object PokeStatsHudDaemon {
                 .setBufferSize(HudCanvasRenderer.WIDTH, HudCanvasRenderer.HEIGHT)
                 .setFormat(PixelFormat.RGBA_8888)
                 .build()
-            val surface = Surface(sc)
             surfaceControl = sc
+            val surface = Surface(sc)
             hudSurface = surface
             surface
         } catch (t: Throwable) {
             t.printStackTrace()
+            releaseSurface()
             null
         }
     }
 
     private fun releaseSurface() {
+        touchGrabber.stop()
+        surfaceControl?.let { sc ->
+            runCatching {
+                SurfaceControl.Transaction().use { tx ->
+                    tx.setVisibility(sc, false)
+                    tx.reparent(sc, null)
+                    tx.apply()
+                }
+            }
+        }
         runCatching { hudSurface?.release() }
         runCatching { surfaceControl?.release() }
         hudSurface = null
@@ -452,19 +467,30 @@ object PokeStatsHudDaemon {
                 lastDrawnState = state
             } catch (t: Throwable) {
                 t.printStackTrace()
+                lastState = null
                 releaseSurface()
+                restoreBacklightIfPending()
                 return
             }
         }
 
         if (!hudVisible) {
-            SurfaceControl.Transaction().use { tx ->
-                tx.setLayer(sc, HUD_LAYER_Z)
-                tx.setPosition(sc, 0f, 0f)
-                tx.setAlpha(sc, 1.0f)
-                runCatching { setLayerStackMethod?.invoke(tx, sc, BOTTOM_LAYER_STACK) }
-                tx.setVisibility(sc, true)
-                tx.apply()
+            try {
+                SurfaceControl.Transaction().use { tx ->
+                    tx.setLayer(sc, HUD_LAYER_Z)
+                    tx.setPosition(sc, 0f, 0f)
+                    tx.setAlpha(sc, 1.0f)
+                    val setLayerStack = checkNotNull(setLayerStackMethod)
+                    setLayerStack.invoke(tx, sc, BOTTOM_LAYER_STACK)
+                    tx.setVisibility(sc, true)
+                    tx.apply()
+                }
+            } catch (t: Exception) {
+                t.printStackTrace()
+                lastState = null
+                releaseSurface()
+                restoreBacklightIfPending()
+                return
             }
             hudVisible = true
             touchGrabber.start()
@@ -475,26 +501,27 @@ object PokeStatsHudDaemon {
     }
 
     private fun hideHud(restoreBacklight: Boolean) {
-        touchGrabber.stop()
-        val sc = surfaceControl
-        if (hudVisible && sc != null) {
-            runCatching {
-                SurfaceControl.Transaction().use { tx ->
-                    tx.setVisibility(sc, false)
-                    tx.apply()
-                }
-            }
-            println("HUD hidden")
-        }
-        hudVisible = false
-        lastDrawnState = null
-        if (restoreBacklight) {
-            backlightController.restoreToTop()
+        val wasVisible = hudVisible
+        releaseSurface()
+        if (wasVisible) println("HUD hidden")
+        if (restoreBacklight) restoreBacklightIfPending()
+    }
+
+    private fun restoreBacklightIfPending() {
+        if (restoreBrightnessPending && backlightController.restoreToTop()) {
+            restoreBrightnessPending = false
         }
     }
 
-    private fun handleTap(x: Float, y: Float) {
+    private fun syncVisibleBacklight() {
+        if (!hudVisible) return
+        backlightController.sync(brightnessMode, overlayVisible = true)
+        restoreBrightnessPending = brightnessMode != BrightnessMode.SYNC
+    }
+
+    private fun handleTap(x: Float, y: Float, isCurrent: () -> Boolean) {
         synchronized(lock) {
+            if (!hudVisible || !isCurrent()) return
             val state = lastState ?: return
             val action = HudCanvasRenderer.hitTest(x, y, state) ?: return
             println("TAP $x $y -> $action")
@@ -517,16 +544,16 @@ object PokeStatsHudDaemon {
                         BrightnessMode.SYNC
                     }
                     brightnessMode = activeBrightnessMode
-                    backlightController.sync(brightnessMode, overlayVisible = true)
+                    syncVisibleBacklight()
                     preferences.save(HudPrefsData(sessionState.autoModeEnabled, activeBrightnessMode, sessionState.repelMode))
                 }
                 HudAction.Sleep -> {
                     brightnessMode = BrightnessMode.SLEEP
-                    backlightController.sync(brightnessMode, overlayVisible = true)
+                    syncVisibleBacklight()
                 }
                 HudAction.Wake -> {
                     brightnessMode = activeBrightnessMode
-                    backlightController.sync(brightnessMode, overlayVisible = true)
+                    syncVisibleBacklight()
                 }
                 HudAction.Close -> {
                     dismissedByUser = true

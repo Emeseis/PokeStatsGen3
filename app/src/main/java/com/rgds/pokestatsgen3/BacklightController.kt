@@ -34,17 +34,10 @@ class BacklightController(
         }
     }
 
-    fun restoreToTop() {
+    fun restoreToTop(): Boolean {
         val top = readTopBrightness()
-        if (top <= 0) return
-        val currentBottom = readBottomBrightness()
-        if (currentBottom == top) {
-            lastBottomWritten = top
-            return
-        }
-        if (brightnessWriter(top)) {
-            lastBottomWritten = top
-        }
+        if (top <= 0) return false
+        return readBottomBrightness() == top || brightnessWriter(top)
     }
 
     private fun computeTargetBrightness(mode: BrightnessMode, overlayVisible: Boolean): Int {

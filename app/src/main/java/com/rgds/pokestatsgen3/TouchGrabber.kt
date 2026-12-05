@@ -7,10 +7,11 @@ import java.util.concurrent.TimeUnit
 class TouchGrabber(
     private val binaryPath: String,
     private val deviceName: String,
-    private val onTap: (Float, Float) -> Unit,
+    private val onTap: (Float, Float, () -> Boolean) -> Unit,
     private val isDaemonRunning: () -> Boolean
 ) {
     private val touchLock = Any()
+    @Volatile
     private var touchProcess: Process? = null
     private var touchThread: Thread? = null
     private var lastStartAttemptNs: Long = 0L
@@ -49,17 +50,20 @@ class TouchGrabber(
             touchThread = Thread {
                 try {
                     BufferedReader(InputStreamReader(proc.inputStream, Charsets.UTF_8)).use { reader ->
-                        while (isDaemonRunning()) {
+                        var ready = false
+                        while (isDaemonRunning() && touchProcess === proc) {
                             val line = reader.readLine() ?: break
+                            if (line.startsWith("TOUCH_OPEN ") && line.endsWith(" grab=1")) ready = true
                             if (!line.startsWith("TAP ")) {
                                 println("touch: $line")
                                 continue
                             }
+                            if (!ready) continue
                             val parts = line.split(' ')
                             if (parts.size >= 3) {
                                 val x = parts[1].toFloatOrNull() ?: continue
                                 val y = parts[2].toFloatOrNull() ?: continue
-                                onTap(x, y)
+                                onTap(x, y) { touchProcess === proc }
                             }
                         }
                     }

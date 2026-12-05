@@ -1,6 +1,9 @@
 package com.rgds.pokestatsgen3
 
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 data class HudPrefsData(
     val autoModeEnabled: Boolean = HudSessionState.DEFAULT_AUTO_MODE,
@@ -45,17 +48,26 @@ class HudPreferences(
 
     fun save(prefs: HudPrefsData) {
         val safeBrightness = if (prefs.brightnessMode == BrightnessMode.SLEEP) BrightnessMode.DIM else prefs.brightnessMode
-        runCatching {
-            file.parentFile?.mkdirs()
-            file.writeText(
-                buildString {
+        try {
+            val directory = requireNotNull(file.absoluteFile.parentFile)
+            directory.mkdirs()
+            val temp = Files.createTempFile(directory.toPath(), file.name, ".tmp")
+            try {
+                val data = buildString {
                     appendLine("auto=${prefs.autoModeEnabled}")
                     appendLine("brightness=${safeBrightness.name}")
                     appendLine("repel=${prefs.repelMode.name}")
-                },
-                Charsets.UTF_8
-            )
-            file.setReadable(true, false)
+                }
+                FileOutputStream(temp.toFile()).use { stream ->
+                    stream.write(data.toByteArray(Charsets.UTF_8))
+                    stream.fd.sync()
+                }
+                Files.move(temp, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(temp)
+            }
+        } catch (e: Exception) {
+            System.err.println("Could not save HUD preferences: ${e.message}")
         }
     }
 

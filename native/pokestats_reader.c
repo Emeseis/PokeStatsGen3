@@ -1324,13 +1324,15 @@ static int run_touch_grab(const char *target_name) {
         return 1;
     }
 
-    int grabbed = 0;
-    if (ioctl(fd, EVIOCGRAB, 1) < 0) {
-        fprintf(stderr, "EVIOCGRAB warning on %s: %s\n", dev_path, strerror(errno));
-    } else {
-        grabbed = 1;
+    char opened_name[128] = {0};
+    if (ioctl(fd, EVIOCGNAME(sizeof(opened_name)), opened_name) < 0 ||
+        strcmp(opened_name, "gt9xx-0") != 0 || strcmp(opened_name, target_name) != 0 ||
+        ioctl(fd, EVIOCGRAB, 1) < 0) {
+        fprintf(stderr, "Exclusive bottom touchscreen unavailable: %s\n", dev_path);
+        close(fd);
+        return 1;
     }
-    fprintf(stderr, "TOUCH_OPEN %s grab=%d\n", dev_path, grabbed);
+    fprintf(stderr, "TOUCH_OPEN %s grab=1\n", dev_path);
     fflush(stderr);
 
     struct sigaction sa;
@@ -1344,6 +1346,8 @@ static int run_touch_grab(const char *target_name) {
     int cur_y = -1;
     bool touching = false;
     bool was_touching = false;
+    bool cancelled = false;
+    uint32_t contacts = 0;
     uint64_t last_tap_ms = 0;
 
     while (!g_touch_stop) {
@@ -1367,22 +1371,33 @@ static int run_touch_grab(const char *target_name) {
             }
             if (r != (ssize_t)sizeof(ev)) break;
 
+            if (ev.type == EV_SYN && ev.code == SYN_DROPPED) {
+                // Reopen with a fresh evdev queue and require a new contact.
+                g_touch_stop = 1;
+                break;
+            }
             if (ev.type == EV_ABS) {
                 if (ev.code == ABS_MT_SLOT) {
                     slot = ev.value;
+                } else if (ev.code == ABS_MT_TRACKING_ID && slot >= 0 && slot < 32) {
+                    const uint32_t bit = UINT32_C(1) << slot;
+                    if (ev.value >= 0) {
+                        contacts |= bit;
+                        if (slot == 0) cur_x = cur_y = -1;
+                        if (contacts != 1U) cancelled = true;
+                    } else {
+                        contacts &= ~bit;
+                    }
                 } else if (slot == 0) {
                     if (ev.code == ABS_MT_POSITION_X || ev.code == ABS_X) {
                         cur_x = ev.value;
                     } else if (ev.code == ABS_MT_POSITION_Y || ev.code == ABS_Y) {
                         cur_y = ev.value;
-                    } else if (ev.code == ABS_MT_TRACKING_ID) {
-                        touching = (ev.value >= 0);
                     }
                 }
-            } else if (ev.type == EV_KEY && ev.code == BTN_TOUCH) {
-                touching = (ev.value != 0);
             } else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
-                if (was_touching && !touching && cur_x >= 0 && cur_y >= 0) {
+                touching = (contacts & 1U) != 0;
+                if (!cancelled && was_touching && !touching && cur_x >= 0 && cur_y >= 0) {
                     uint64_t now = monotonic_ms();
                     if (now - last_tap_ms >= 120) {
                         if (printf("TAP %d %d\n", cur_x, cur_y) < 0 || fflush(stdout) != 0) {
@@ -1393,11 +1408,12 @@ static int run_touch_grab(const char *target_name) {
                     }
                 }
                 was_touching = touching;
+                if (contacts == 0) cancelled = false;
             }
         }
     }
 
-    if (grabbed) ioctl(fd, EVIOCGRAB, 0);
+    ioctl(fd, EVIOCGRAB, 0);
     close(fd);
     return 0;
 }
