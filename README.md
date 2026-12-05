@@ -60,7 +60,7 @@ The script automatically:
 2. Runs JVM unit tests (`gradle testDebugUnitTest --no-daemon`) and builds the debug APK (`assembleDebug`).
 3. Installs or updates the APK on the RGDS.
 4. Grants silent MagiskSU root policy to the app UID and checks/installs Magisk `busybox` if needed.
-5. Pushes `/data/local/tmp/pokestats_reader` and `/data/adb/service.d/pokestatsgen3.sh` and restarts the daemon.
+5. Pushes `/data/local/pokestatsgen3/pokestats_reader` and `/data/adb/service.d/pokestatsgen3.sh` and restarts the daemon.
 6. Verifies running `pokestatsgen3_hud` / `pokestats_reader` processes and recent logs.
 
 ## Project Structure

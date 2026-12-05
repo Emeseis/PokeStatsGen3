@@ -42,15 +42,18 @@ if ($uidLine -match "(?:userId|appId)=(\d+)") {
 & adb @adbArgs shell 'mkdir -p /data/adb/service.d; if [ ! -x /data/adb/magisk/busybox ]; then BB=$(ls /data/app/*/com.topjohnwu.magisk*/lib/arm64/libbusybox.so 2>/dev/null | head -n 1); if [ -n "$BB" ]; then mkdir -p /data/adb/magisk && cp "$BB" /data/adb/magisk/busybox && chmod 755 /data/adb/magisk/busybox && echo Installed /data/adb/magisk/busybox; fi; fi'
 
 Write-Host "==> 5. Deploying binaries/scripts & restarting PokeStatsHudDaemon..."
-& adb @adbArgs shell 'if [ -f /data/local/tmp/pokestatsgen3.pid ]; then kill -9 $(cat /data/local/tmp/pokestatsgen3.pid) 2>/dev/null || true; fi; for p in $(pidof pokestatsgen3_hud 2>/dev/null) $(pidof pokestats_reader 2>/dev/null); do kill -9 "$p" 2>/dev/null || true; done; rm -f /data/local/tmp/pokestatsgen3.log /data/local/tmp/pokestatsgen3.pid /data/local/tmp/pokestatsgen3_show /data/local/tmp/pokestatsgen3_dismissed' | Out-Null
-& adb @adbArgs push $binPath /data/local/tmp/pokestats_reader
+& adb @adbArgs shell 'umask 077; mkdir -p /data/local/pokestatsgen3; test "$(stat -c %u:%a /data/local/pokestatsgen3)" = 0:700'
+if ($LASTEXITCODE -ne 0) { throw "Private watchdog directory unavailable" }
+& adb @adbArgs push $binPath /data/local/pokestatsgen3/pokestats_reader.new
 if ($LASTEXITCODE -ne 0) { throw "Push pokestats_reader failed" }
-& adb @adbArgs push $shPath /data/adb/service.d/pokestatsgen3.sh
+& adb @adbArgs push $shPath /data/adb/service.d/pokestatsgen3.sh.new
 if ($LASTEXITCODE -ne 0) { throw "Push pokestatsgen3.sh failed" }
 
-& adb @adbArgs shell "chmod 755 /data/local/tmp/pokestats_reader /data/adb/service.d/pokestatsgen3.sh && setsid /data/adb/service.d/pokestatsgen3.sh --restart </dev/null >/dev/null 2>&1"
+& adb @adbArgs shell 'chmod 700 /data/local/pokestatsgen3/pokestats_reader.new /data/adb/service.d/pokestatsgen3.sh.new && mv -f /data/local/pokestatsgen3/pokestats_reader.new /data/local/pokestatsgen3/pokestats_reader && mv -f /data/adb/service.d/pokestatsgen3.sh.new /data/adb/service.d/pokestatsgen3.sh && /system/bin/setsid /system/bin/sh /data/adb/service.d/pokestatsgen3.sh --restart </dev/null'
 if ($LASTEXITCODE -ne 0) { throw "Failed to start pokestatsgen3.sh" }
 
 Start-Sleep -Seconds 4
 Write-Host "==> 6. Verifying running processes & log..."
-& adb @adbArgs shell "ps -A | grep -E 'pokestats|retroarch' ; echo '---LOG---' ; cat /data/local/tmp/pokestatsgen3.log 2>/dev/null | tail -n 15"
+& adb @adbArgs shell 'test -s /data/local/pokestatsgen3/supervisor.pid && read pid start < /data/local/pokestatsgen3/supervisor.pid && test -r /proc/$pid/stat && pidof pokestatsgen3_hud' | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Watchdog or HUD did not start" }
+& adb @adbArgs shell "ps -A | grep -E 'pokestats|retroarch' ; echo '---LOG---' ; cat /data/local/pokestatsgen3/watchdog.log 2>/dev/null | tail -n 15"
