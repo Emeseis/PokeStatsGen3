@@ -88,6 +88,7 @@ typedef struct {
     uint32_t battle_struct_addr;
     uint8_t battle_struct_is_ptr;
     uint32_t mon_to_switch_offset;
+    uint32_t daycare_step_offset;
 } Gen3Layout;
 
 typedef struct {
@@ -108,6 +109,7 @@ typedef struct {
     uint32_t battle_struct_addr;
     uint8_t battle_struct_is_ptr;
     uint32_t mon_to_switch_offset;
+    uint32_t daycare_step_offset;
 } OverworldQuery;
 
 typedef struct {
@@ -120,6 +122,8 @@ typedef struct {
     bool repel_valid;
     bool flute_valid;
     int weather;
+    int daycare_step;
+    bool player_position_valid;
     int16_t player_x;
     int16_t player_y;
     bool avatar_valid;
@@ -663,6 +667,7 @@ static void read_overworld_state(const ReaderCtx *ctx,
                                  OverworldState *out) {
     memset(out, 0, sizeof(*out));
     out->weather = -1;
+    out->daycare_step = -1;
 
     if (q->in_battle_addr != 0) {
         uint8_t b = 0;
@@ -680,9 +685,13 @@ static void read_overworld_state(const ReaderCtx *ctx,
             uint8_t obj_id = av[5];
             if (q->object_events_addr != 0 && obj_id < 16U) {
                 uint8_t obj[0x20] = {0};
-                if (read_gba_mem(ctx, q->object_events_addr + ((uint32_t)obj_id * 0x24U), obj, sizeof(obj))) {
+                if (read_gba_mem(ctx, q->object_events_addr + ((uint32_t)obj_id * 0x24U), obj, sizeof(obj)) &&
+                    (obj[0] & 1U) && (obj[2] & 1U)) {
                     out->player_gfx_id = obj[5];
                     out->player_facing = obj[0x18] & 0x0FU;
+                    out->player_x = (int16_t)((int16_t)read_le16(obj + 0x10) - 7);
+                    out->player_y = (int16_t)((int16_t)read_le16(obj + 0x12) - 7);
+                    out->player_position_valid = out->player_x >= 0 && out->player_y >= 0;
                 }
             }
         }
@@ -733,14 +742,20 @@ static void read_overworld_state(const ReaderCtx *ctx,
                 out->map_valid = true;
                 out->map_group = mg;
                 out->map_num = mn;
-                out->player_x = (int16_t)read_le16(loc_buf + 0);
-                out->player_y = (int16_t)read_le16(loc_buf + 2);
+                if (!out->player_position_valid) {
+                    out->player_x = (int16_t)read_le16(loc_buf + 0);
+                    out->player_y = (int16_t)read_le16(loc_buf + 2);
+                }
             }
         }
         // Read the current SaveBlock1 weather for Emerald's Sand Veil modifier.
         uint8_t weather;
         if (q->repel_var_offset == 0x13DEU && read_gba_mem(ctx, sb1_base + 0x2EU, &weather, 1)) {
             out->weather = weather;
+        }
+        uint8_t step;
+        if (q->daycare_step_offset != 0 && read_gba_mem(ctx, sb1_base + q->daycare_step_offset, &step, 1)) {
+            out->daycare_step = step;
         }
         if (q->repel_var_offset != 0) {
             uint8_t repel_buf[2] = {0};
@@ -813,7 +828,8 @@ static OverworldQuery query_from_layout(const Gen3Layout *layout) {
         .feebas_seed_offset = layout->feebas_seed_offset,
         .battle_struct_addr = layout->battle_struct_addr,
         .battle_struct_is_ptr = layout->battle_struct_is_ptr,
-        .mon_to_switch_offset = layout->mon_to_switch_offset
+        .mon_to_switch_offset = layout->mon_to_switch_offset,
+        .daycare_step_offset = layout->daycare_step_offset
     };
     return q;
 }
@@ -1199,6 +1215,8 @@ static int print_snapshot_json(ReaderCtx *ctx,
            (unsigned)ow.player_facing,
            (unsigned)ow.special_item_id,
            (unsigned)ow.flute_byte);
+    printf(",\"playerPositionValid\":%s,\"daycareStep\":%d",
+           ow.player_position_valid ? "true" : "false", ow.daycare_step);
     printf(",\"repelValid\":%s,\"fluteValid\":%s,\"weather\":%d",
            ow.repel_valid ? "true" : "false", ow.flute_valid ? "true" : "false", ow.weather);
     printf(",\"dexValid\":%s,\"dexOwnedHex\":\"", ow.dex_valid ? "true" : "false");
@@ -1302,17 +1320,17 @@ static int run_daemon(ReaderCtx *ctx) {
             OverworldQuery q;
             memset(&q, 0, sizeof(q));
             unsigned sb1_is_ptr = 0, sb2_is_ptr = 0, bs_is_ptr = 0;
-            int n = sscanf(line + 5, "%x %x %x %x %x %x %x %x %u %x %x %x %x %x %x %x %u %x %x %x %x %x %u %x",
+            int n = sscanf(line + 5, "%x %x %x %x %x %x %x %x %u %x %x %x %x %x %x %x %u %x %x %x %x %x %u %x %x",
                            &party, &pcount, &enemy, &seed, &seed0, &bflags, &bcount,
                            &q.sb1_addr, &sb1_is_ptr, &q.in_battle_addr, &q.repel_var_offset,
                            &q.player_avatar_addr, &q.object_events_addr, &q.special_var_item_addr, &q.flute_flag_offset,
                            &q.sb2_addr, &sb2_is_ptr, &q.roamer_offset, &q.roamer_loc_addr,
                            &q.outbreak_offset, &q.feebas_seed_offset,
-                           &q.battle_struct_addr, &bs_is_ptr, &q.mon_to_switch_offset);
+                           &q.battle_struct_addr, &bs_is_ptr, &q.mon_to_switch_offset, &q.daycare_step_offset);
             q.sb1_is_ptr = sb1_is_ptr ? 1U : 0U;
             q.sb2_is_ptr = sb2_is_ptr ? 1U : 0U;
             q.battle_struct_is_ptr = bs_is_ptr ? 1U : 0U;
-            if (n == 24 || n == 21 || n == 15 || n == 14 || n == 11) {
+            if (n == 25 || n == 24 || n == 21 || n == 15 || n == 14 || n == 11) {
                 print_snapshot_json(ctx, party, pcount, enemy, seed, seed0, bflags, bcount, &q);
             } else if (n == 7) {
                 memset(&q, 0, sizeof(q));

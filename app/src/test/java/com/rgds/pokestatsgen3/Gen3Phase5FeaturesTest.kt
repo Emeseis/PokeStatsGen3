@@ -274,7 +274,7 @@ class Gen3Phase5FeaturesTest {
             repelMode = RepelMode.AUTO,
             repelSteps = 0,
             fluteByte = 0,
-            snapshot = facingSnap
+            snapshot = facingSnap.copy(playerPositionValid = true)
         )
         val route119 = Gen3EncounterDatabase.getMap(Gen3Version.EMERALD, 0, 34)!!
         val resolvedOldRod = Gen3EncounterResolver.resolve(route119, EncounterMethod.OLD_ROD, mods)!!
@@ -392,5 +392,15 @@ class Gen3Phase5FeaturesTest {
             roamerHere = roamer.copy(level = 40)
         ))!!
         assertEquals(25.0, allowedRoamer.entries.single { it.speciesId == 408 }.effectivePercent, 1e-6)
+    }
+    @Test
+    fun invalidFacingNeverTreatsThePlayersTileAsTheTarget() {
+        for (version in listOf(Gen3Version.RUBY, Gen3Version.EMERALD)) {
+            val seed = 0x1234
+            val id = Gen3FeebasLocator.computeFeebasSpotIds(seed).first()
+            val tile = Gen3FeebasLocator.getTilesForVersion(version).getValue(id)
+            val radar = Gen3FeebasLocator.locate(version, 0, 34, true, seed, tile.x, tile.y, 0)!!
+            assertFalse(radar.isFacingFeebasTile)
+        }
     }
 }

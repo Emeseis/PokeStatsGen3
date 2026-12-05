@@ -136,7 +136,7 @@ data class EncounterModifiers(
                 null
             }
 
-            val feebasRadar = if (validSnapshot != null) {
+            val feebasRadar = if (validSnapshot?.playerPositionValid == true) {
                 Gen3FeebasLocator.locate(
                     version = version,
                     mapGroup = mapGroup,

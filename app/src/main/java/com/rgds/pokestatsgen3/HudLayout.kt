@@ -57,7 +57,8 @@ data class OverlayUiState(
     val enemyDexStatus: DexStatus = DexStatus.UNKNOWN,
     val showTechnicalInfo: Boolean = false,
     val rngFrame: RngFrameInfo? = null,
-    val enemyIsPreview: Boolean = false
+    val enemyIsPreview: Boolean = false,
+    val daycareStep: Int? = null
 )
 
 sealed class HudAction {

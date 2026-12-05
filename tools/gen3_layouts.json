@@ -28,7 +28,8 @@
     "feebasSeedOffset": 11882,
     "battleStructAddr": 33703068,
     "battleStructIsPtr": true,
-    "monToSwitchIntoIdOffset": 92
+    "monToSwitchIntoIdOffset": 92,
+    "daycareStepOffset": 12620
   },
   "FRLG_US_LAYOUT": {
     "code": "BPRE",
@@ -55,7 +56,8 @@
     "roamerLocAddr": 33813422,
     "battleStructAddr": 33701864,
     "battleStructIsPtr": true,
-    "monToSwitchIntoIdOffset": 92
+    "monToSwitchIntoIdOffset": 92,
+    "daycareStepOffset": 12442
   },
   "RS_US_LAYOUT": {
     "code": "AXVE",
@@ -84,7 +86,8 @@
     "feebasSeedOffset": 11734,
     "battleStructAddr": 33554432,
     "battleStructIsPtr": false,
-    "monToSwitchIntoIdOffset": 90216
+    "monToSwitchIntoIdOffset": 90216,
+    "daycareStepOffset": 12470
   },
   "RS_EU_LAYOUT": {
     "code": "AXVS",
@@ -113,7 +116,8 @@
     "feebasSeedOffset": 11734,
     "battleStructAddr": 33554432,
     "battleStructIsPtr": false,
-    "monToSwitchIntoIdOffset": 90216
+    "monToSwitchIntoIdOffset": 90216,
+    "daycareStepOffset": 12470
   },
   "EMERALD_JP_LAYOUT": {
     "code": "BPEJ",
@@ -140,7 +144,8 @@
     "feebasSeedOffset": 11882,
     "battleStructAddr": 33702208,
     "battleStructIsPtr": true,
-    "monToSwitchIntoIdOffset": 92
+    "monToSwitchIntoIdOffset": 92,
+    "daycareStepOffset": 12620
   },
   "RS_JP_LAYOUT": {
     "code": "AXVJ",
@@ -166,7 +171,8 @@
     "feebasSeedOffset": 11734,
     "battleStructAddr": 33554432,
     "battleStructIsPtr": false,
-    "monToSwitchIntoIdOffset": 90216
+    "monToSwitchIntoIdOffset": 90216,
+    "daycareStepOffset": 12470
   },
   "FRLG_JP_LAYOUT": {
     "code": "BPRJ",

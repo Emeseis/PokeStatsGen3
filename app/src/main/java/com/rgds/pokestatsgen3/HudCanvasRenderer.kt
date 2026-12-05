@@ -1123,14 +1123,14 @@ object HudCanvasRenderer {
         if (activeMon.isEgg) {
             val cycles = activeMon.friendship.coerceAtLeast(0)
             val booster = Gen3AbilityTable.findEggHatchBooster(state.party, state.gameVersion)
-            val effectiveCycles = if (booster != null) (cycles + 1) / 2 else cycles
-            val steps = effectiveCycles * 256
+            val steps = Gen3AbilityTable.estimateHatchSteps(
+                state.party, state.selectedTab - 1, state.gameVersion, state.daycareStep
+            )
             val centerX = typeDefenseBodyRect.centerX()
             val centerY = typeDefenseBodyRect.centerY()
 
-            if (cycles == 0) {
-                drawText(canvas, "READY TO HATCH!", centerX, centerY - 8f, COLOR_GREEN, 15f, sansBoldTypeface, Paint.Align.CENTER)
-                drawText(canvas, "Take a few steps", centerX, centerY + 14f, COLOR_TEXT_SECONDARY, 12f, sansTypeface, Paint.Align.CENTER)
+            if (steps == null) {
+                drawText(canvas, "$cycles egg cycles", centerX, centerY, COLOR_CYAN, 15f, sansBoldTypeface, Paint.Align.CENTER)
             } else {
                 val mainY = if (booster != null) centerY - 18f else centerY - 8f
                 val subY = if (booster != null) centerY + 4f else centerY + 14f

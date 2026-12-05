@@ -83,7 +83,9 @@ data class MemorySnapshot(
     val identity: GameIdentity? = null,
     val repelValid: Boolean = false,
     val fluteValid: Boolean = false,
-    val weather: Int? = null
+    val weather: Int? = null,
+    val playerPositionValid: Boolean = false,
+    val daycareStep: Int? = null
 ) {
     val isOk: Boolean
         get() = status == "OK" &&
@@ -142,7 +144,7 @@ data class MemorySnapshot(
             feebasSeedValid == other.feebasSeedValid &&
             feebasSeed == other.feebasSeed &&
             identity == other.identity && repelValid == other.repelValid && fluteValid == other.fluteValid &&
-            weather == other.weather
+            weather == other.weather && playerPositionValid == other.playerPositionValid && daycareStep == other.daycareStep
     }
 
     override fun hashCode(): Int {
@@ -197,6 +199,8 @@ data class MemorySnapshot(
         result = 31 * result + repelValid.hashCode()
         result = 31 * result + fluteValid.hashCode()
         result = 31 * result + (weather ?: -1)
+        result = 31 * result + playerPositionValid.hashCode()
+        result = 31 * result + (daycareStep ?: -1)
         return result
     }
 }
@@ -228,7 +232,7 @@ class MemoryReader(
 
     @Synchronized
     fun readSnapshot(game: Gen3GameConfig): MemorySnapshot? {
-        val cmd = "SNAP %X %X %X %X %X %X %X %X %d %X %X %X %X %X %X %X %d %X %X %X %X %X %d %X".format(
+        val cmd = "SNAP %X %X %X %X %X %X %X %X %d %X %X %X %X %X %X %X %d %X %X %X %X %X %d %X %X".format(
             game.partyAddr,
             game.partyCountAddr,
             game.enemyAddr,
@@ -252,7 +256,8 @@ class MemoryReader(
             game.feebasSeedOffset,
             game.battleStructAddr,
             if (game.battleStructIsPtr) 1 else 0,
-            game.monToSwitchIntoIdOffset
+            game.monToSwitchIntoIdOffset,
+            game.daycareStepOffset
         )
         val line = sendCommand(cmd) ?: return null
         return parseSnapshotJson(line)
@@ -446,7 +451,9 @@ class MemoryReader(
                 identity = parseIdentity(json),
                 repelValid = extractJsonBoolean(json, "repelValid") ?: false,
                 fluteValid = extractJsonBoolean(json, "fluteValid") ?: false,
-                weather = extractJsonLong(json, "weather")?.toInt()?.takeIf { it in 0..255 }
+                weather = extractJsonLong(json, "weather")?.toInt()?.takeIf { it in 0..255 },
+                playerPositionValid = extractJsonBoolean(json, "playerPositionValid") ?: false,
+                daycareStep = extractJsonLong(json, "daycareStep")?.toInt()?.takeIf { it in 0..255 }
             )
         }
 

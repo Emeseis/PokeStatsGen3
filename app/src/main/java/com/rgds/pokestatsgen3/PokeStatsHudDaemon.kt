@@ -269,6 +269,7 @@ object PokeStatsHudDaemon {
                 enemyDexStatus = enemyDexStatus,
                 showTechnicalInfo = stateSnapshot.showTechnicalInfo,
                 enemyIsPreview = stateSnapshot.enemyIsPreview,
+                daycareStep = activeSnapshot.daycareStep,
                 rngFrame = resolveUiRngFrame(
                     showTechnicalInfo = stateSnapshot.showTechnicalInfo,
                     selectedTab = stateSnapshot.selectedTab,

@@ -8,7 +8,7 @@ FIELDS = """
 partyAddr partyCountAddr enemyAddr seedAddr seed0Addr battleTypeFlagsAddr battlersCountAddr
 saveBlock1Addr saveBlock1IsPtr inBattleAddr repelVarOffset playerAvatarAddr objectEventsAddr
 specialVarItemIdAddr fluteFlagOffset saveBlock2Addr saveBlock2IsPtr roamerOffset roamerLocAddr
-outbreakOffset feebasSeedOffset battleStructAddr battleStructIsPtr monToSwitchIntoIdOffset
+outbreakOffset feebasSeedOffset battleStructAddr battleStructIsPtr monToSwitchIntoIdOffset daycareStepOffset
 """.split()
 
 

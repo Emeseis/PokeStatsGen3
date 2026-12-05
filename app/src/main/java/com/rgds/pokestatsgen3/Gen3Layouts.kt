@@ -33,6 +33,7 @@ internal object Gen3Layouts {
         battleStructAddr = 0x0202449C,
         battleStructIsPtr = true,
         monToSwitchIntoIdOffset = 0x0000005C,
+        daycareStepOffset = 0x0000314C,
     )
 
     val FRLG_US_LAYOUT = Gen3GameConfig(
@@ -61,6 +62,7 @@ internal object Gen3Layouts {
         battleStructAddr = 0x02023FE8,
         battleStructIsPtr = true,
         monToSwitchIntoIdOffset = 0x0000005C,
+        daycareStepOffset = 0x0000309A,
     )
 
     val RS_US_LAYOUT = Gen3GameConfig(
@@ -91,6 +93,7 @@ internal object Gen3Layouts {
         battleStructAddr = 0x02000000,
         battleStructIsPtr = false,
         monToSwitchIntoIdOffset = 0x00016068,
+        daycareStepOffset = 0x000030B6,
     )
 
     val RS_EU_LAYOUT = Gen3GameConfig(
@@ -121,6 +124,7 @@ internal object Gen3Layouts {
         battleStructAddr = 0x02000000,
         battleStructIsPtr = false,
         monToSwitchIntoIdOffset = 0x00016068,
+        daycareStepOffset = 0x000030B6,
     )
 
     val EMERALD_JP_LAYOUT = Gen3GameConfig(
@@ -149,6 +153,7 @@ internal object Gen3Layouts {
         battleStructAddr = 0x02024140,
         battleStructIsPtr = true,
         monToSwitchIntoIdOffset = 0x0000005C,
+        daycareStepOffset = 0x0000314C,
     )
 
     val RS_JP_LAYOUT = Gen3GameConfig(
@@ -176,6 +181,7 @@ internal object Gen3Layouts {
         battleStructAddr = 0x02000000,
         battleStructIsPtr = false,
         monToSwitchIntoIdOffset = 0x00016068,
+        daycareStepOffset = 0x000030B6,
     )
 
     val FRLG_JP_LAYOUT = Gen3GameConfig(

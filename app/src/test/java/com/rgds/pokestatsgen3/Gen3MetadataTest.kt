@@ -101,4 +101,18 @@ class Gen3MetadataTest {
             Gen3AbilityTable.findEggHatchBooster(listOf(slugma), Gen3Version.RUBY)
         )
     }
+    @Test
+    fun hatchEstimateIncludesCounterWrapAndPartyOrder() {
+        val egg = fakeMon(speciesId = 280, isEgg = true)
+        val booster = fakeMon(speciesId = 218, abilitySlot = 1)
+        assertEquals(1, Gen3AbilityTable.estimateHatchSteps(listOf(egg), 0, Gen3Version.RUBY, 254))
+        assertEquals(256, Gen3AbilityTable.estimateHatchSteps(listOf(egg), 0, Gen3Version.FIRERED, 255))
+        assertEquals(513, Gen3AbilityTable.estimateHatchSteps(
+            listOf(egg.copy(friendship = 3), booster), 0, Gen3Version.EMERALD, 254
+        ))
+        assertEquals(513, Gen3AbilityTable.estimateHatchSteps(
+            listOf(egg, egg.copy(friendship = 1)), 1, Gen3Version.EMERALD, 254
+        ))
+        assertNull(Gen3AbilityTable.estimateHatchSteps(listOf(egg), 0, Gen3Version.EMERALD, null))
+    }
 }

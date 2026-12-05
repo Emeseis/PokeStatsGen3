@@ -71,5 +71,31 @@ object Gen3AbilityTable {
         return null
     }
 
+    fun estimateHatchSteps(
+        party: List<DecodedPokemon?>,
+        eggSlot: Int,
+        version: Gen3Version,
+        daycareStep: Int?
+    ): Int? {
+        if (daycareStep == null || daycareStep !in 0..255 || party.getOrNull(eggSlot)?.isEgg != true) return null
+        val reduction = if (findEggHatchBooster(party, version) != null) 2 else 1
+        val cycles = IntArray(party.size) { index ->
+            party[index]?.takeIf { it.isEgg }?.friendship?.coerceIn(0, 255) ?: -1
+        }
+        var steps = if (daycareStep == 255) 256 else 255 - daycareStep
+        // Each check stops at the first hatching egg. Later slots skip that check.
+        while (true) {
+            for (index in cycles.indices) {
+                if (cycles[index] == 0) {
+                    if (index == eggSlot) return steps
+                    cycles[index] = -1
+                    break
+                }
+                if (cycles[index] > 0) cycles[index] = (cycles[index] - reduction).coerceAtLeast(0)
+            }
+            steps += 256
+        }
+    }
+
     fun count(): Int = ABILITIES.size
 }

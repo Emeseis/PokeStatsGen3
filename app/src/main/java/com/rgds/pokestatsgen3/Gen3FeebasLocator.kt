@@ -119,7 +119,7 @@ object Gen3FeebasLocator {
             4 -> (playerX + 1) to playerY // DIR_EAST
             else -> playerX to playerY
         }
-        val isFacing = spots.any { it.x == frontX && it.y == frontY }
+        val isFacing = playerFacing in 1..4 && spots.any { it.x == frontX && it.y == frontY }
 
         val nearest = spots.minByOrNull { abs(it.x - playerX) + abs(it.y - playerY) }
         val dx = if (nearest != null) nearest.x - playerX else 0

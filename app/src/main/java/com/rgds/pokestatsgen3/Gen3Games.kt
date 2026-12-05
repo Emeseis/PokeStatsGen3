@@ -38,7 +38,8 @@ data class Gen3GameConfig(
     val feebasSeedOffset: Int = 0,
     val battleStructAddr: Int = 0,
     val battleStructIsPtr: Boolean = false,
-    val monToSwitchIntoIdOffset: Int = 0
+    val monToSwitchIntoIdOffset: Int = 0,
+    val daycareStepOffset: Int = 0
 )
 
 object Gen3Games {
